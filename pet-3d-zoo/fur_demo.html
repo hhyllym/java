@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>毛绒渲染 Demo · 毛发壳层</title>
+<link rel="icon" href="data:,">
+<script type="importmap">
+{"imports":{"three":"./three.module.js"}}
+</script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Microsoft YaHei",sans-serif;overflow:hidden;background:#2a1b33}
+#stage{position:fixed;inset:0}
+.hud{position:fixed;left:18px;top:18px;color:#fff;z-index:5;text-shadow:0 2px 8px rgba(0,0,0,.5);pointer-events:none}
+.hud h1{margin:0 0 6px;font-size:18px}
+.hud p{margin:2px 0;font-size:12px;opacity:.85}
+.panel{position:fixed;right:18px;top:18px;z-index:5;background:rgba(30,18,38,.72);backdrop-filter:blur(8px);
+  border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:14px 16px;color:#fff;width:210px}
+.panel label{display:block;font-size:12px;margin:9px 0 3px;opacity:.9}
+.panel input[type=range]{width:100%}
+.panel .val{float:right;opacity:.7;font-size:11px}
+.panel button{width:100%;margin-top:10px;padding:8px;border:0;border-radius:9px;cursor:pointer;
+  background:#e9a7c6;color:#3a1f2e;font-weight:bold;font-size:12px}
+.panel button.alt{background:rgba(255,255,255,.12);color:#fff;margin-top:6px}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;z-index:9;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div class="hud">
+  <h1>🐾 毛发壳层 Demo</h1>
+  <p>拖拽旋转 · 滚轮缩放</p>
+  <p id="stat">加载中…</p>
+</div>
+<div class="panel">
+  <div style="font-size:13px;font-weight:bold;margin-bottom:6px">毛发参数</div>
+  <label>绒毛长度 <span class="val" id="vLen">0.022</span></label>
+  <input type="range" id="len" min="0" max="0.08" step="0.001" value="0.022">
+  <label>毛发层数 <span class="val" id="vLayer">14</span></label>
+  <input type="range" id="layer" min="0" max="20" step="1" value="14">
+  <label>浓密程度 <span class="val" id="vDen">0.42</span></label>
+  <input type="range" id="den" min="0.05" max="0.9" step="0.01" value="0.42">
+  <button id="rebuild">重建毛发</button>
+  <button id="toggle" class="alt">关闭毛发（对比）</button>
+</div>
+<div id="loading">模型加载中…</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './GLTFLoader.js';
+
+const BASE = './model_02_ragdoll_cat.glb';
+const PROXY = './fur_proxy.glb';
+const stage = document.getElementById('stage');
+const loading = document.getElementById('loading');
+const stat = document.getElementById('stat');
+
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:false});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x2a1b33);
+const camera = new THREE.PerspectiveCamera(38, innerWidth/innerHeight, 0.01, 100);
+camera.position.set(0, 0.1, 2.6);
+
+scene.add(new THREE.AmbientLight(0xffffff, 1.3));
+const key = new THREE.DirectionalLight(0xfff2e8, 2.0);
+key.position.set(2,3,4); scene.add(key);
+const fill = new THREE.DirectionalLight(0xd9c8ff, 0.9);
+fill.position.set(-3,1,2); scene.add(fill);
+const rim = new THREE.DirectionalLight(0xffffff, 1.6);
+rim.position.set(0,2,-3); scene.add(rim);
+
+let yaw=0, pitch=0.05, dist=2.5, dragging=false, px=0, py=0;
+let autoRotate=true;
+renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;px=e.clientX;py=e.clientY;autoRotate=false;});
+addEventListener('pointerup',()=>dragging=false);
+addEventListener('pointermove',e=>{
+  if(!dragging)return;
+  yaw += (e.clientX-px)*0.006; pitch += (e.clientY-py)*0.006;
+  pitch = Math.max(-0.6, Math.min(0.9, pitch));
+  px=e.clientX; py=e.clientY;
+});
+renderer.domElement.addEventListener('wheel',e=>{
+  dist = Math.max(1.3, Math.min(5, dist + e.deltaY*0.002));
+},{passive:true});
+
+function makeNoiseTexture(size=256){
+  const c=document.createElement('canvas'); c.width=c.height=size;
+  const ctx=c.getContext('2d'); const img=ctx.createImageData(size,size);
+  for(let i=0;i<size*size;i++){
+    const v=Math.floor(Math.random()*255);
+    img.data[i*4]=v; img.data[i*4+1]=v; img.data[i*4+2]=v; img.data[i*4+3]=255;
+  }
+  ctx.putImageData(img,0,0);
+  const t=new THREE.CanvasTexture(c);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  t.colorSpace=THREE.NoColorSpace;
+  return t;
+}
+const noiseTex = makeNoiseTexture();
+
+let furGroup=null, proxyMesh=null, baseMesh=null;
+const params={len:0.022, layers:14, den:0.42, on:true};
+const MODEL_SCALE = 1.25;
+
+function buildFur(){
+  if(furGroup){ furGroup.parent && furGroup.parent.remove(furGroup); disposeGroup(furGroup); furGroup=null; }
+  if(!params.on || params.layers<=0 || !proxyMesh){ stat.textContent='毛发已关闭'; return; }
+  furGroup = new THREE.Group();
+  const layers = params.layers;
+  for(let i=1;i<=layers;i++){
+    const t = i/layers;
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xfffbf7, roughness: 1.0, metalness: 0.0, side: THREE.DoubleSide
+    });
+    mat.onBeforeCompile = (sh)=>{
+      sh.uniforms.uT = {value:t};
+      sh.uniforms.uLen = {value:params.len/MODEL_SCALE};
+      sh.uniforms.uDen = {value:params.den};
+      sh.uniforms.uNoise = {value:noiseTex};
+      sh.vertexShader = 'uniform float uT;\nuniform float uLen;\nvarying vec3 vFurPos;\n'+sh.vertexShader;
+      sh.vertexShader = sh.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+         vFurPos = position;
+         transformed += normalize(normal) * uLen * uT;`
+      );
+      sh.fragmentShader = 'uniform float uT;\nuniform float uDen;\nuniform sampler2D uNoise;\nvarying vec3 vFurPos;\n'+sh.fragmentShader;
+      sh.fragmentShader = sh.fragmentShader.replace(
+        '#include <alphatest_fragment>',
+        `#include <alphatest_fragment>
+         vec2 _uv = vec2(vFurPos.x + vFurPos.z, vFurPos.y) * 42.0;
+         float _n = texture2D(uNoise, _uv).r;
+         if (_n < uT * uDen) discard;`
+      );
+      // 毛尖更亮更白、毛根偏暖，模拟柔和绒感
+      sh.fragmentShader = sh.fragmentShader.replace(
+        '#include <dithering_fragment>',
+        `gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0), uT*0.35);
+         #include <dithering_fragment>`
+      );
+    };
+    mat.customProgramCacheKey = ()=>'fur_'+i;
+    const m = new THREE.Mesh(proxyMesh.geometry, mat);
+    furGroup.add(m);
+  }
+  // 与代理网格同一坐标系（含缩放与居中）
+  furGroup.scale.copy(proxyMesh.scale);
+  furGroup.position.copy(proxyMesh.position);
+  scene.add(furGroup);
+  stat.textContent = `毛发层 ${layers} · 长度 ${params.len.toFixed(3)} · 代理面数 ${(proxyMesh.geometry.index.count/3/1000).toFixed(0)}k × ${layers}`;
+}
+function disposeGroup(g){ g.traverse(o=>{ if(o.material) (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose()); }); }
+
+const loader = new GLTFLoader();
+let baseDone=false, proxyDone=false;
+function maybeReady(){ if(baseDone && proxyDone){ loading.style.display='none'; buildFur(); } }
+
+loader.load(BASE, (gltf)=>{
+  const box = new THREE.Box3().setFromObject(gltf.scene);
+  const size = box.getSize(new THREE.Vector3());
+  const ctr = box.getCenter(new THREE.Vector3());
+  const s = MODEL_SCALE/Math.max(size.x,size.y,size.z);
+  gltf.scene.scale.setScalar(s);
+  gltf.scene.position.copy(ctr).multiplyScalar(-s);
+  gltf.scene.traverse(o=>{ if(o.isMesh){ baseMesh=o; o.material.side=THREE.DoubleSide; } });
+  scene.add(gltf.scene);
+  baseDone=true; maybeReady();
+}, undefined, e=>{ loading.textContent='高模加载失败: '+e.message; console.error(e); });
+
+loader.load(PROXY, (gltf)=>{
+  const box = new THREE.Box3().setFromObject(gltf.scene);
+  const size = box.getSize(new THREE.Vector3());
+  const ctr = box.getCenter(new THREE.Vector3());
+  const s = MODEL_SCALE/Math.max(size.x,size.y,size.z);
+  gltf.scene.scale.setScalar(s);
+  gltf.scene.position.copy(ctr).multiplyScalar(-s);
+  gltf.scene.traverse(o=>{ if(o.isMesh){ proxyMesh=o; } });
+  proxyDone=true; maybeReady();
+}, undefined, e=>{ loading.textContent='代理加载失败: '+e.message; console.error(e); });
+
+const bind=(id,vid,key,fmt)=>{
+  const el=document.getElementById(id), v=document.getElementById(vid);
+  el.oninput=()=>{ params[key]=parseFloat(el.value); v.textContent=fmt(params[key]); buildFur(); };
+};
+bind('len','vLen','len',x=>x.toFixed(3));
+bind('layer','vLayer','layers',x=>String(x));
+bind('den','vDen','den',x=>x.toFixed(2));
+document.getElementById('rebuild').onclick=buildFur;
+document.getElementById('toggle').onclick=function(){
+  params.on=!params.on; this.textContent=params.on?'关闭毛发（对比）':'开启毛发'; buildFur();
+};
+
+function loop(){
+  requestAnimationFrame(loop);
+  if(autoRotate) yaw += 0.004;
+  camera.position.x = Math.sin(yaw)*Math.cos(pitch)*dist;
+  camera.position.y = Math.sin(pitch)*dist+0.05;
+  camera.position.z = Math.cos(yaw)*Math.cos(pitch)*dist;
+  camera.lookAt(0,0,0);
+  renderer.render(scene,camera);
+}
+loop();
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>

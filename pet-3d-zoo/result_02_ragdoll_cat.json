@@ -1,0 +1,20 @@
+{
+  "ErrorCode": "",
+  "ErrorMessage": "",
+  "ResultCreditDetails": "{\"GenerateType-Normal\":20,\"Pbr\":10}",
+  "ResultCreditConsumed": 30,
+  "RequestId": "e40ca314-e3e4-4fb3-b532-f3848bb471d8",
+  "Status": "DONE",
+  "ResultFile3Ds": [
+    {
+      "Type": "OBJ",
+      "Url": "https://hunyuan-prod-1258344699.cos.ap-guangzhou.tencentcos.cn/3d/output/1379431822/0f1231ca-7aff-47d4-8c80-10038d6aeb50_0.zip?q-sign-algorithm=sha1&q-ak=AKIDpRovliU1IJ5ctufBSVIq8AwTlnZ5MN8d&q-sign-time=1796994196%3B1797080596&q-key-time=1796994196%3B1797080596&q-header-list=host&q-url-param-list=&q-signature=5af45ca707565d98ed1dec0e39201d058586b42d",
+      "PreviewImageUrl": "https://hunyuan-prod-1258344699.cos.ap-guangzhou.tencentcos.cn/3d/output/1379431822/preview_0f1231ca-7aff-47d4-8c80-10038d6aeb50_0.png?q-sign-algorithm=sha1&q-ak=AKIDpRovliU1IJ5ctufBSVIq8AwTlnZ5MN8d&q-sign-time=1796994196%3B1797080596&q-key-time=1796994196%3B1797080596&q-header-list=host&q-url-param-list=&q-signature=b47f4a7f36315d03f7697e46e83584a7749d337c"
+    },
+    {
+      "Type": "GLB",
+      "Url": "https://hunyuan-prod-1258344699.cos.ap-guangzhou.tencentcos.cn/3d/output/1379431822/0f1231ca-7aff-47d4-8c80-10038d6aeb50_0.glb?q-sign-algorithm=sha1&q-ak=AKIDpRovliU1IJ5ctufBSVIq8AwTlnZ5MN8d&q-sign-time=1796994196%3B1797080596&q-key-time=1796994196%3B1797080596&q-header-list=host&q-url-param-list=&q-signature=64477de2ab7c3ad8b221203da266a88d8ab64c49",
+      "PreviewImageUrl": "https://hunyuan-prod-1258344699.cos.ap-guangzhou.tencentcos.cn/3d/output/1379431822/preview_0f1231ca-7aff-47d4-8c80-10038d6aeb50_0.png?q-sign-algorithm=sha1&q-ak=AKIDpRovliU1IJ5ctufBSVIq8AwTlnZ5MN8d&q-sign-time=1796994196%3B1797080596&q-key-time=1796994196%3B1797080596&q-header-list=host&q-url-param-list=&q-signature=b47f4a7f36315d03f7697e46e83584a7749d337c"
+    }
+  ]
+}

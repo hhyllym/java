@@ -9,6 +9,24 @@
       </div>
     </div>
 
+    <!-- 多宠物切换条：养多只时横向排开，点一下切换当前照顾对象 -->
+    <div v-if="pets.length > 1" class="pet-switch">
+      <span class="ps-label">我的小窝 ({{ pets.length }})</span>
+      <div class="ps-list">
+        <button
+          v-for="p in pets"
+          :key="p.id"
+          class="ps-chip"
+          :class="{ on: p.id === currentId }"
+          @click="selectPet(p.id)"
+        >
+          <PetSprite :kind="p.kind" :size="34" state="happy" />
+          <span>{{ p.name }}</span>
+          <em>Lv.{{ p.level }}</em>
+        </button>
+      </div>
+    </div>
+
     <div v-if="petLoading" class="pet-tip">看看小窝里有没有小家伙…</div>
 
     <!-- 宠物本体：会动的 Q 版小家伙 + 小舞台 -->
@@ -66,6 +84,7 @@
           <button @click="walkPet">🐾 散步</button>
           <button @click="renamePet">✏️ 改名</button>
           <button @click="openWardrobe">🎀 衣橱</button>
+          <button v-if="pets.length > 1" class="release" @click="releasePet">🏃 放归</button>
         </div>
         <p v-if="pet.cosmetic" class="pet-wearing">🎀 今天戴着「{{ pet.cosmetic.name }}」</p>
         <p v-if="pet.hunger < 30" class="pet-warn">肚子咕咕叫了，喂点东西吧～</p>
@@ -90,7 +109,7 @@
       <div v-if="adoptOpen" class="sheet-mask" @click.self="adoptOpen = false">
         <div class="sheet adopt-sheet">
           <h3>🥚 领养中心</h3>
-          <p class="sheet-tip">选一只喜欢的小家伙，给它起个名字吧</p>
+          <p class="sheet-tip">选一只喜欢的小家伙，给它起个名字吧（可以同时养多只哦）</p>
           <div class="adopt-kinds">
             <button
               v-for="k in PET_KINDS"
@@ -152,7 +171,7 @@
 <script>
 import { getSession } from '../auth'
 import { bump } from '../quest'
-import { apiPetMine, apiPetFeed, apiPetPlay, apiPetRename, apiPetAdopt, apiPetCosmetics, apiPetCosmeticEquip, apiPetCosmeticUnequip } from '../pet'
+import { apiPetList, apiPetFeed, apiPetPlay, apiPetRename, apiPetAdopt, apiPetRelease, apiPetCosmetics, apiPetCosmeticEquip, apiPetCosmeticUnequip } from '../pet'
 import PetSprite from '../components/PetSprite.vue'
 import Pet3D from '../components/Pet3D.vue'
 import sound from '../sound'
@@ -202,7 +221,9 @@ export default {
   data() {
     return {
       session: getSession() || {},
-      pet: null,
+      pet: null,          // 当前正在照顾的那只（从 pets 里取）
+      pets: [],           // 我的全部宠物
+      currentId: null,    // 当前选中的宠物 id
       petLoading: true,
 
       // 动作反馈：临时把 Q 版形象切到 eat / play / happy
@@ -250,11 +271,41 @@ export default {
     clearTimeout(this.pokeTimer)
   },
   methods: {
+    /** 拉取全部宠物，并定位当前选中的那只 */
     async loadPet() {
       this.petLoading = true
-      const r = await apiPetMine(this.session.id)
+      const r = await apiPetList(this.session.id)
       this.petLoading = false
-      if (r.code === 200) this.pet = r.data
+      if (r.code !== 200) { this.pets = []; this.pet = null; return }
+      this.pets = r.data || []
+      // 选中的宠物若已不在（被放归），回退到列表第一只
+      if (!this.pets.some(p => p.id === this.currentId)) {
+        this.currentId = this.pets.length ? this.pets[0].id : null
+      }
+      this.pet = this.pets.find(p => p.id === this.currentId) || null
+    },
+    /** 点切换条上的某只宠物 */
+    selectPet(id) {
+      if (id === this.currentId) return
+      this.currentId = id
+      this.pet = this.pets.find(p => p.id === id) || null
+      this.actionState = ''
+      sound.pop()
+    },
+    /** 放归当前选中的宠物 */
+    async releasePet() {
+      if (!this.pet || !this.currentId) return
+      const name = this.pet.name
+      if (!window.confirm('确定把「' + name + '」放归大自然吗？它就不会再回来了哦。')) return
+      const r = await apiPetRelease(this.session.id, this.currentId)
+      if (r.code === 200) {
+        sound.magic()
+        this.toast(r.data, 'ok')
+        await this.loadPet()
+      } else {
+        sound.fail()
+        this.toast(r.msg || '放归失败', 'err')
+      }
     },
     /** 短暂切换动作状态（默认 1.4s 后自动恢复） */
     flashAction(state, duration = 1400) {
@@ -282,12 +333,12 @@ export default {
       sound.pop()
     },
     async feedPet() {
-      const r = await apiPetFeed(this.session.id)
+      const r = await apiPetFeed(this.session.id, this.currentId)
       if (r.code === 200) this.flashAction('eat')
       this.afterPetAction(r)
     },
     async playPet() {
-      const r = await apiPetPlay(this.session.id)
+      const r = await apiPetPlay(this.session.id, this.currentId)
       if (r.code === 200) this.flashAction('play')
       this.afterPetAction(r)
     },
@@ -304,7 +355,7 @@ export default {
     async renamePet() {
       const name = prompt('给宠物起个新名字（特殊符号也行）：', this.pet ? this.pet.name : '')
       if (!name || !name.trim()) return
-      const r = await apiPetRename(this.session.id, name.trim())
+      const r = await apiPetRename(this.session.id, name.trim(), this.currentId)
       if (r.code === 200) {
         this.toast(r.data, 'ok')
         this.loadPet()
@@ -328,6 +379,8 @@ export default {
         this.adoptOpen = false
         sound.magic()
         this.toast(r.data, 'ok')
+        // 新领养的宠物 id 最大、排在列表最前，清空选中让它自动成为当前
+        this.currentId = null
         this.loadPet()
       } else {
         sound.fail()
@@ -375,6 +428,37 @@ export default {
 .pet-back:hover { background: var(--panel); transform: translateX(-2px); }
 .pet-title h3 { margin: 0 0 2px; font-size: 16px; }
 .pet-title span { font-size: 11.5px; color: var(--muted); }
+
+/* ============ 多宠物切换条 ============ */
+.pet-switch {
+  margin-bottom: 14px; padding: 10px 12px;
+  border-radius: 14px; background: var(--panel);
+  border: 1.5px solid var(--border); text-align: left;
+}
+.ps-label {
+  display: block; margin-bottom: 8px;
+  font-size: 11px; font-weight: 700; color: var(--muted);
+}
+.ps-list {
+  display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px;
+  scrollbar-width: thin;
+}
+.ps-chip {
+  flex-shrink: 0; min-width: 74px;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  border: 1.5px solid var(--border); border-radius: 12px;
+  background: var(--card); color: var(--text);
+  padding: 6px 8px; cursor: pointer; transition: all .15s;
+}
+.ps-chip:hover { border-color: var(--primary); transform: translateY(-2px); }
+.ps-chip.on {
+  border-color: var(--primary);
+  background: linear-gradient(135deg, var(--pink), var(--purple));
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(160, 108, 213, .25);
+}
+.ps-chip span { font-size: 11px; font-weight: 700; max-width: 68px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps-chip em { font-style: normal; font-size: 9.5px; opacity: .75; }
 
 .pet-tip {
   font-size: 12.5px; line-height: 1.9; color: var(--muted); text-align: center;
@@ -481,6 +565,8 @@ export default {
   transition: all .15s;
 }
 .pet-actions button:hover { border-color: var(--primary); color: var(--primary); transform: translateY(-1px); }
+.pet-actions button.release { border-color: #e6b0b0; color: #d97a68; }
+.pet-actions button.release:hover { background: #fff0ef; border-color: #d97a68; color: #c85e4d; }
 .pet-wearing, .pet-warn { margin: 9px 0 0; font-size: 11px; color: var(--muted); }
 .pet-warn { color: #d97a68; font-weight: 700; }
 

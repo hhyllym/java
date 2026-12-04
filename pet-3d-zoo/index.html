@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>宠物蛋图鉴 · 15 种物种 3D 模型</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A5%9A%3C/text%3E%3C/svg%3E">
+<script type="module" src="./model-viewer.min.js"></script>
+<style>
+  :root{
+    --bg1:#241a3a; --bg2:#3a2352; --bg3:#4a2a63;
+    --card:rgba(255,255,255,.06); --card-h:rgba(255,255,255,.12);
+    --line:rgba(255,255,255,.12); --txt:#f6ecff; --sub:#c3add8;
+    --pink:#f78fd0; --purple:#b58bff; --gold:#ffd479;
+  }
+  *{box-sizing:border-box}
+  html{background:var(--bg1)}
+  body{margin:0;min-height:100vh;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+    color:var(--txt);
+    background:radial-gradient(1200px 700px at 15% -10%,#5b367e 0%,transparent 60%),
+               radial-gradient(1000px 800px at 100% 100%,#7a3f7a 0%,transparent 55%),
+               linear-gradient(160deg,var(--bg1),var(--bg2) 55%,var(--bg3));
+    background-color:var(--bg1);overflow-x:hidden}
+  .stars{position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.5}
+  .stars i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;
+    box-shadow:0 0 6px #fff;animation:tw 3s infinite ease-in-out}
+  @keyframes tw{0%,100%{opacity:.2}50%{opacity:1}}
+  .wrap{position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:28px 22px 60px}
+  header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:6px}
+  h1{font-size:26px;margin:0;letter-spacing:1px}
+  h1 .egg{color:var(--gold)}
+  .lead{color:var(--sub);font-size:13px;margin:0 0 22px}
+  .stage{display:grid;grid-template-columns:1.15fr .85fr;gap:22px;margin-bottom:26px}
+  @media(max-width:900px){.stage{grid-template-columns:1fr}}
+  .viewer-box{position:relative;border-radius:22px;overflow:hidden;perspective:1000px;
+    background:radial-gradient(600px 400px at 50% 35%,rgba(255,255,255,.10),rgba(255,255,255,.02));
+    border:1px solid var(--line);min-height:460px;
+    box-shadow:0 20px 60px rgba(0,0,0,.28)}
+  model-viewer{width:100%;height:460px;--poster-color:transparent}
+  /* ===== 让宠物活起来：待机层(一直动) + 动作层(触发动) ===== */
+  #petRig{position:absolute;inset:0;transform-origin:50% 78%;will-change:transform}
+  #petIdle{width:100%;height:100%;transform-origin:50% 78%;
+    animation:idleBreathe 2.6s ease-in-out infinite, idleSway 4.2s ease-in-out infinite}
+  /* 呼吸：起伏明显一点，一眼看得出在动 */
+  @keyframes idleBreathe{
+    0%,100%{transform:scale(1,1) translateY(0)}
+    50%{transform:scale(1.045,.955) translateY(-11px)}
+  }
+  /* 左右轻摆：和呼吸叠加，像活着一样微微晃 */
+  @keyframes idleSway{
+    0%,100%{rotate:-3deg} 50%{rotate:3deg}
+  }
+  @keyframes actBounce{
+    0%,100%{transform:translateY(0) scale(1,1)}
+    22%{transform:translateY(-48px) scale(.96,1.05)}
+    48%{transform:translateY(0) scale(1.07,.93)}
+    68%{transform:translateY(-17px) scale(.99,1.01)}
+    85%{transform:translateY(0) scale(1.02,.98)}
+  }
+  @keyframes actShake{
+    0%,100%{transform:rotateY(0)}
+    20%{transform:rotateY(-17deg)} 45%{transform:rotateY(15deg)}
+    70%{transform:rotateY(-9deg)} 88%{transform:rotateY(5deg)}
+  }
+  @keyframes actNod{
+    0%,100%{transform:rotateX(0)}
+    25%{transform:rotateX(14deg)} 55%{transform:rotateX(-8deg)}
+    80%{transform:rotateX(4deg)}
+  }
+  @keyframes actWave{
+    0%,100%{transform:rotateZ(0) translateX(0)}
+    25%{transform:rotateZ(-10deg) translateX(-9px)}
+    50%{transform:rotateZ(9deg) translateX(7px)}
+    75%{transform:rotateZ(-5deg) translateX(-3px)}
+  }
+  @keyframes actSpin{from{transform:rotateY(0)}to{transform:rotateY(360deg)}}
+  #petRig.a-bounce{animation:actBounce .95s cubic-bezier(.3,.7,.4,1)}
+  #petRig.a-shake {animation:actShake 1.05s ease-in-out}
+  #petRig.a-nod   {animation:actNod .95s ease-in-out}
+  #petRig.a-wave  {animation:actWave 1.15s ease-in-out}
+  #petRig.a-spin  {animation:actSpin 1.5s ease-in-out}
+
+  /* ===== 灵动版（覆盖上面机械动画）：三层独立变换 + 挤压拉伸 + 惯性衰减 + 随机微动作 ===== */
+  /* 待机：呼吸(不规则吸气快/呼气慢) + 摇摆(周期互质，永不锁相) + 微颤(高频低幅) */
+  #petIdle{
+    animation:idleBreathe 3.1s cubic-bezier(.45,.05,.55,.95) infinite,
+              idleSway 5.3s ease-in-out infinite,
+              idlePulse 1.9s ease-in-out infinite}
+  #petFidget{width:100%;height:100%;transform-origin:50% 78%;will-change:translate,scale,rotate}
+  @keyframes idleBreathe{
+    0%   {transform:scale(1,1) translateY(0)}
+    18%  {transform:scale(1.052,.948) translateY(-10px)}
+    42%  {transform:scale(1.032,.968) translateY(-6px)}
+    100% {transform:scale(1,1) translateY(0)}
+  }
+  @keyframes idleSway{
+    0%,100%{rotate:-2.6deg} 30%{rotate:2.9deg} 55%{rotate:1.4deg} 80%{rotate:-3.1deg}
+  }
+  @keyframes idlePulse{
+    0%,100%{scale:1 1} 50%{scale:1.009 .991}
+  }
+  /* 蹦：预备下蹲压扁 → 起跳拉长 → 顶点 → 落地压扁 → 回弹过冲 */
+  @keyframes actBounce{
+    0%   {transform:translateY(0) scale(1,1)}
+    12%  {transform:translateY(7px) scale(1.11,.87)}
+    30%  {transform:translateY(-45px) scale(.94,1.10)}
+    48%  {transform:translateY(-56px) scale(1.01,1.0)}
+    66%  {transform:translateY(0) scale(1.17,.83)}
+    79%  {transform:translateY(-11px) scale(.97,1.05)}
+    91%  {transform:translateY(0) scale(1.035,.975)}
+    100% {transform:translateY(0) scale(1,1)}
+  }
+  /* 摇头/抖毛：幅度递减的高频摆动，带惯性衰减 */
+  @keyframes actShake{
+    0%,100%{transform:rotateY(0) rotateZ(0)}
+    12%{transform:rotateY(-21deg) rotateZ(-4deg)}
+    25%{transform:rotateY(19deg) rotateZ(4deg)}
+    39%{transform:rotateY(-15deg) rotateZ(-3deg)}
+    53%{transform:rotateY(12deg) rotateZ(2.5deg)}
+    68%{transform:rotateY(-8deg) rotateZ(-1.5deg)}
+    84%{transform:rotateY(4deg) rotateZ(1deg)}
+  }
+  /* 点头：快速下点 → 过冲抬头 → 惯性回弹 */
+  @keyframes actNod{
+    0%,100%{transform:rotateX(0) translateY(0)}
+    20%{transform:rotateX(19deg) translateY(3px)}
+    41%{transform:rotateX(-11deg) translateY(-2px)}
+    61%{transform:rotateX(6deg) translateY(1px)}
+    81%{transform:rotateX(-2deg) translateY(0)}
+  }
+  /* 挥爪：身体侧倾 + 多次来回挥动，不是整只平移 */
+  @keyframes actWave{
+    0%,100%{transform:rotateZ(0) translateX(0) rotateY(0)}
+    14%{transform:rotateZ(-9deg) translateX(-6px) rotateY(-7deg)}
+    30%{transform:rotateZ(8deg) translateX(5px) rotateY(6deg)}
+    48%{transform:rotateZ(-10deg) translateX(-7px) rotateY(-8deg)}
+    66%{transform:rotateZ(9deg) translateX(6px) rotateY(7deg)}
+    84%{transform:rotateZ(-4deg) translateX(-3px) rotateY(-3deg)}
+  }
+  /* 转圈：旋转中带上下弹跳与拉伸，去掉匀速机械感 */
+  @keyframes actSpin{
+    0%  {transform:rotateY(0) translateY(0) scale(1,1)}
+    25% {transform:rotateY(90deg) translateY(-13px) scale(.96,1.05)}
+    50% {transform:rotateY(180deg) translateY(0) scale(1.04,.97)}
+    75% {transform:rotateY(270deg) translateY(-13px) scale(.96,1.05)}
+    100%{transform:rotateY(360deg) translateY(0) scale(1,1)}
+  }
+  /* 微动作层：随机穿插的小动作，用独立属性，不与主动作/待机打架 */
+  @keyframes figTilt{0%,100%{rotate:0deg} 30%{rotate:9deg} 62%{rotate:-6deg} 85%{rotate:2deg}}
+  @keyframes figShiver{0%,100%{translate:0 0} 15%{translate:3px -1px} 30%{translate:-3px 1px} 45%{translate:2px 0} 60%{translate:-2px -1px} 80%{translate:1px 0}}
+  @keyframes figSquint{0%,100%{scale:1 1} 45%{scale:1.05 .93} 70%{scale:.99 1.02}}
+  @keyframes figLean{0%,100%{translate:0 0;scale:1 1} 45%{translate:0 -7px;scale:1.02 .98}}
+  #petFidget.f-tilt  {animation:figTilt .85s ease-in-out}
+  #petFidget.f-shiver{animation:figShiver .62s ease-in-out}
+  #petFidget.f-squint{animation:figSquint .44s ease-in-out}
+  #petFidget.f-lean  {animation:figLean .72s ease-in-out}
+  .tag.mood{color:var(--gold)}
+  /* 动作栏 */
+  .actbar{background:linear-gradient(135deg,rgba(247,143,208,.12),rgba(181,139,255,.10));
+    border:1px solid var(--line);border-radius:18px;padding:14px 18px;
+    margin:-6px 0 24px;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .actbar .ttl{font-size:13px;font-weight:700;margin-right:4px;white-space:nowrap}
+  .actbar button{font-size:12px;padding:8px 13px;border-radius:11px}
+  .actbar button.act:hover{background:linear-gradient(90deg,var(--pink),var(--purple));color:#2a1638}
+  .actbar .sp{flex:1}
+  .actbar button.sw{font-size:11px;padding:7px 12px}
+  .actbar button.sw.off{opacity:.55}
+  @media(max-width:520px){.actbar{padding:12px}}
+  .badge{position:absolute;top:14px;left:14px;z-index:2;display:flex;gap:8px;align-items:center}
+  .tag{font-size:11px;padding:5px 12px;border-radius:999px;background:rgba(0,0,0,.35);
+    border:1px solid var(--line);backdrop-filter:blur(6px)}
+  .tag.grp{background:linear-gradient(90deg,var(--pink),var(--purple));color:#2a1638;font-weight:700;border:none}
+  .loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    color:var(--sub);font-size:13px;pointer-events:none;z-index:1;transition:opacity .4s}
+  .info{display:flex;flex-direction:column;justify-content:center;gap:14px;padding:6px 4px}
+  .info .num{font-size:12px;color:var(--gold);letter-spacing:3px}
+  .info h2{font-size:34px;margin:0;font-weight:800;
+    background:linear-gradient(90deg,#fff,var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .info .desc{color:var(--sub);font-size:15px;line-height:1.7;min-height:52px}
+  .info .feat{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+  .feat span{font-size:11px;padding:5px 10px;border-radius:8px;background:var(--card);border:1px solid var(--line);color:var(--sub)}
+  .ctrls{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+  button{font-family:inherit;cursor:pointer;border:1px solid var(--line);color:var(--txt);
+    background:var(--card);padding:9px 16px;border-radius:12px;font-size:13px;transition:.2s}
+  button:hover{background:var(--card-h);transform:translateY(-1px)}
+  button.pink{background:linear-gradient(90deg,var(--pink),var(--purple));color:#2a1638;font-weight:700;border:none}
+  .filter{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+  .filter button{font-size:12px;padding:7px 14px}
+  .filter button.on{background:linear-gradient(90deg,var(--pink),var(--purple));color:#2a1638;font-weight:700;border:none}
+  .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+  @media(max-width:1000px){.grid{grid-template-columns:repeat(4,1fr)}}
+  @media(max-width:760px){.grid{grid-template-columns:repeat(3,1fr)}}
+  @media(max-width:520px){.grid{grid-template-columns:repeat(2,1fr)}}
+  .card{background:var(--card);border:1.5px solid var(--line);border-radius:18px;
+    padding:14px 10px 12px;text-align:center;cursor:pointer;transition:.22s;position:relative;overflow:hidden}
+  .card:hover{background:var(--card-h);transform:translateY(-3px)}
+  .card.on{border-color:var(--pink);box-shadow:0 0 0 2px var(--pink),0 12px 30px rgba(247,143,208,.25);
+    background:var(--card-h)}
+  .card .avatar{width:78px;height:78px;border-radius:50%;margin:0 auto 9px;
+    background:linear-gradient(145deg,#ffe9f5,#d9c2ff);display:flex;align-items:center;justify-content:center;
+    font-size:34px;overflow:hidden;border:2px solid rgba(255,255,255,.5)}
+  .card .avatar img{width:100%;height:100%;object-fit:cover;display:block}
+  .card .nm{font-size:14px;font-weight:700;margin-bottom:3px}
+  .card .gp{font-size:10px;color:var(--sub)}
+  .card .dot{position:absolute;top:8px;right:9px;width:7px;height:7px;border-radius:50%;background:var(--gold);opacity:0}
+  .card.on .dot{opacity:1}
+  .card.pending{opacity:.5;border-style:dashed}
+  .card.pending::after{content:"待生成";position:absolute;top:8px;left:8px;font-size:9px;
+    color:var(--sub);background:rgba(0,0,0,.35);padding:2px 6px;border-radius:6px}
+  .empty{font-size:12px;color:var(--sub);text-align:center;padding:30px}
+  .notice{background:rgba(247,143,208,.10);border:1px solid rgba(247,143,208,.35);
+    border-radius:14px;padding:12px 16px;font-size:12px;color:var(--sub);line-height:1.7;margin-bottom:20px}
+  .notice b{color:var(--gold)}
+  /* 我的宠物 / 领养 */
+  .mypets{background:linear-gradient(135deg,rgba(247,143,208,.12),rgba(181,139,255,.10));
+    border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin-bottom:24px}
+  .mypets-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+  .mypets-title{font-size:15px;font-weight:700;flex:1}
+  .mypets-title .cnt{font-size:11px;color:var(--gold);font-weight:400;margin-left:8px}
+  .wallet{font-size:12px;color:var(--sub)}
+  .wallet b{color:var(--gold);font-size:14px}
+  .mypets-head button{font-size:11px;padding:6px 12px}
+  .mypets-list{display:flex;gap:10px;flex-wrap:wrap;min-height:46px;align-items:center}
+  .pet-chip{display:flex;align-items:center;gap:8px;background:var(--card);
+    border:1px solid var(--line);border-radius:999px;padding:5px 8px 5px 5px;cursor:pointer;transition:.2s}
+  .pet-chip:hover{background:var(--card-h);transform:translateY(-2px)}
+  .pet-chip img,.pet-chip .ph{width:36px;height:36px;border-radius:50%;object-fit:cover;
+    background:linear-gradient(145deg,#ffe9f5,#d9c2ff);display:flex;align-items:center;justify-content:center;font-size:18px}
+  .pet-chip .pn{font-size:12px;font-weight:700;white-space:nowrap}
+  .pet-chip .rm{width:18px;height:18px;border-radius:50%;font-size:13px;line-height:17px;text-align:center;
+    background:rgba(0,0,0,.3);color:var(--sub)}
+  .pet-chip .rm:hover{background:var(--pink);color:#2a1638}
+  .mypets-empty{font-size:12px;color:var(--sub)}
+  .card .adopt-btn{display:block;width:100%;margin-top:9px;font-size:11px;padding:6px 4px;border-radius:9px}
+  .card.owned{border-color:rgba(255,212,121,.6)}
+  .card.owned .adopt-btn{background:rgba(255,212,121,.16);color:var(--gold);border-color:rgba(255,212,121,.4)}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);
+    background:rgba(42,22,56,.95);border:1px solid var(--pink);color:var(--txt);
+    padding:10px 20px;border-radius:12px;font-size:13px;opacity:0;pointer-events:none;
+    transition:.3s;z-index:99;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  footer{margin-top:30px;color:var(--sub);font-size:12px;text-align:center;line-height:1.8}
+</style>
+</head>
+<body>
+<div class="stars" id="stars"></div>
+<div class="wrap">
+  <header><h1>🥚 <span class="egg">宠物蛋图鉴</span> · 15 种物种 3D 模型</h1></header>
+  <p class="lead">按物种分别建模 · 宠物会呼吸、会自己玩，也能点按钮逗它 · 点击卡片切换模型 · 拖拽旋转 / 滚轮缩放 · 全部本地加载，无需联网</p>
+  <div class="notice" id="notice"></div>
+
+  <div class="stage">
+    <div class="viewer-box">
+      <div class="badge"><span class="tag grp" id="bGrp">猫科</span><span class="tag" id="bNum">01 / 15</span><span class="tag mood" id="mood">✨ 悠闲打盹中</span></div>
+      <div class="loading" id="loading">模型加载中…</div>
+      <div id="petRig"><div id="petIdle"><div id="petFidget">
+        <model-viewer id="mv" camera-controls auto-rotate shadow-intensity="0.6"
+          exposure="1.1" environment-image="neutral"
+          camera-orbit="0deg 78deg 105%"
+          min-camera-orbit="-180deg 58deg 60%" max-camera-orbit="180deg 102deg 200%">
+        </model-viewer>
+      </div></div></div>
+    </div>
+    <div class="info">
+      <div class="num" id="iNum">NO. 01</div>
+      <h2 id="iName">狸花猫</h2>
+      <div class="desc" id="iDesc">中华田园猫，机灵又黏人</div>
+      <div class="feat" id="iFeat"></div>
+      <div class="ctrls">
+        <button class="pink" id="btnAdopt">🥚 领养</button>
+        <button id="btnRotate">⏸ 暂停旋转</button>
+        <button id="btnReset">↺ 重置视角</button>
+        <button id="btnNext">下一只 →</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="actbar" id="actbar">
+    <span class="ttl">🎮 逗它玩</span>
+    <button class="act" data-act="bounce">蹦一蹦</button>
+    <button class="act" data-act="shake">摇摇头</button>
+    <button class="act" data-act="nod">点点头</button>
+    <button class="act" data-act="wave">打招呼</button>
+    <button class="act" data-act="spin">转一圈</button>
+    <button class="act" data-act="random">🎲 随机</button>
+    <span class="sp"></span>
+    <button class="sw" id="btnAuto">自动玩耍：开</button>
+    <button class="sw off" id="btnSound">音效：关</button>
+  </div>
+
+  <div class="mypets">
+    <div class="mypets-head">
+      <div class="mypets-title">🏠 我的宠物 <span class="cnt" id="petCount">0 只</span></div>
+      <div class="wallet">🪙 积分 <b id="coins">2000</b></div>
+      <button id="btnClear">清空</button>
+    </div>
+    <div class="mypets-list" id="mypetsList"></div>
+  </div>
+
+  <div class="filter" id="filter"></div>
+  <div class="grid" id="grid"></div>
+  <div class="toast" id="toast"></div>
+  <footer>
+    15 只物种均由 AI 文生 3D 生成，各物种独立提示词 · 贴图 4096→2048 压缩，几何 / UV / 节点变换保真<br>
+    目录：D:\workSpace\java\pet-3d-zoo
+  </footer>
+</div>
+
+<script>
+const S = [
+  {k:"01_tabby_cat",    n:"狸花猫",   g:"猫科", d:"中华田园猫，机灵又黏人",        e:"🐱", f:["虎斑条纹","橄榄绿眼","尖立耳"]},
+  {k:"02_ragdoll_cat",  n:"布偶猫",   g:"猫科", d:"蓝眼睛软乎乎，抱住就不撒手",    e:"🐈", f:["蓝宝石大眼","深棕耳尖","金铃铛"]},
+  {k:"03_samoyed",      n:"萨摩耶",   g:"犬科", d:"微笑天使，蓬松得像一团雪",      e:"🐶", f:["雪白蓬松","微笑脸","卷尾"]},
+  {k:"04_red_fox",      n:"赤狐",     g:"犬科", d:"大尾巴扫来扫去，鬼点子最多",    e:"🦊", f:["橙红毛","白尾尖","大蓬尾"]},
+  {k:"05_corgi",        n:"柯基犬",   g:"犬科", d:"小短腿大耳朵，走路屁股扭扭",    e:"🐕", f:["橙白双色","超大立耳","短腿"]},
+  {k:"06_shiba",        n:"柴犬",     g:"犬科", d:"圆脸微微笑，有点小傲娇",        e:"🐕", f:["橙黄毛","白脸颊","卷尾"]},
+  {k:"07_cockatiel",    n:"玄凤鹦鹉", g:"鸟类", d:"圆圆腮红加头顶一撮呆毛",        e:"🦜", f:["橙色腮红","黄色冠羽","灰翅"]},
+  {k:"08_budgie",       n:"虎皮鹦鹉", g:"鸟类", d:"蓝黄配色，早起叽喳学你说话",    e:"🦜", f:["亮蓝头胸","波浪条纹","弯钩喙"]},
+  {k:"09_penguin",      n:"小企鹅",   g:"鸟类", d:"走路一摇一摆，怕热不怕冷",      e:"🐧", f:["黑背白肚","橙色喙脚","短翅"]},
+  {k:"10_gosling",      n:"蒜头鹅",   g:"鸟类", d:"QQ 鹅款，灰绒头顶一撮呆毛",     e:"🦢", f:["灰白绒毛","橙色扁嘴","呆毛"]},
+  {k:"11_lop_rabbit",   n:"垂耳兔",   g:"兔科", d:"耳朵软软垂下来，胆子小小",      e:"🐰", f:["长垂耳","粉内耳","三瓣嘴"]},
+  {k:"12_hamster",      n:"金丝熊",   g:"鼠类", d:"腮帮塞得鼓鼓的，捧着一颗瓜子",  e:"🐹", f:["鼓腮","捧瓜子","圆立耳"]},
+  {k:"13_fancy_rat",    n:"花枝鼠",   g:"鼠类", d:"大耳朵细尾巴，聪明得很",        e:"🐭", f:["白棕花斑","大圆耳","细长尾"]},
+  {k:"14_red_squirrel", n:"红松鼠",   g:"鼠类", d:"蓬松大尾巴，松果永远抱在怀里",  e:"🐿️", f:["红棕毛","簇毛耳","抱松果"]},
+  {k:"15_brown_bear",   n:"棕熊",     g:"熊科", d:"圆滚滚慢半拍，最喜欢抱抱",      e:"🐻", f:["暖棕毛","圆立耳","黑鼻头"]},
+];
+// species with a ready (optimized) local model; others show as pending
+const READY = ["01_tabby_cat", "02_ragdoll_cat", "03_samoyed", "04_red_fox", "05_corgi", "06_shiba", "07_cockatiel"];
+const mv = document.getElementById("mv");
+const loading = document.getElementById("loading");
+let cur = 0, filterG = "全部";
+
+/* ===== 我的宠物：一个人可以养多只 ===== */
+const COST = 200, START_COINS = 2000;
+const LS_OWN = "petzoo_owned_v1", LS_COIN = "petzoo_coins_v1";
+function loadState(){
+  try{
+    const o = JSON.parse(localStorage.getItem(LS_OWN) || "[]");
+    const raw = localStorage.getItem(LS_COIN);
+    const c = raw === null ? NaN : Number(raw);
+    return { owned: Array.isArray(o) ? o.filter(k=>S.some(x=>x.k===k)) : [],
+             coins: Number.isFinite(c) && c>=0 ? c : START_COINS };
+  }catch(e){ return {owned:[], coins:START_COINS}; }
+}
+let ST = loadState();
+function saveState(){
+  try{ localStorage.setItem(LS_OWN, JSON.stringify(ST.owned));
+       localStorage.setItem(LS_COIN, String(ST.coins)); }catch(e){}
+}
+function idxOf(k){ return S.findIndex(x=>x.k===k); }
+function syncAdoptBtn(){
+  const k=S[cur].k, mine=ST.owned.indexOf(k)>=0;
+  const btn=document.getElementById("btnAdopt");
+  btn.textContent=mine?"✓ 已领养 · 放归":"🥚 领养 "+COST;
+  btn.className=mine?"":"pink";
+  btn.onclick=()=>{ mine?release(k):adopt(k); };
+}
+let toastTimer=null;
+function toast(msg){
+  const t=document.getElementById("toast");
+  t.textContent=msg; t.classList.add("on");
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("on"),2000);
+}
+function adopt(k){
+  if(ST.owned.indexOf(k)>=0){ toast("这只已经在你的宠物里啦"); return; }
+  if(ST.coins<COST){ toast("积分不足（每只需 "+COST+" 积分）"); return; }
+  ST.owned.push(k); ST.coins-=COST; saveState();
+  renderMyPets(); buildGrid(); syncAdoptBtn(); toast("🥚 领养成功！"+S[idxOf(k)].n+" 加入了你的宠物");
+}
+function release(k){
+  const i=ST.owned.indexOf(k); if(i<0) return;
+  ST.owned.splice(i,1); ST.coins+=COST; saveState();
+  renderMyPets(); buildGrid(); syncAdoptBtn(); toast("已放归 "+S[idxOf(k)].n+"，退还 "+COST+" 积分");
+}
+function renderMyPets(){
+  const box=document.getElementById("mypetsList"); box.innerHTML="";
+  document.getElementById("petCount").textContent=ST.owned.length+" 只";
+  document.getElementById("coins").textContent=ST.coins;
+  if(!ST.owned.length){
+    box.innerHTML='<div class="mypets-empty">还没有宠物 · 在下方图鉴点「领养」即可带回家，<b>可以同时养多只</b> 🏠</div>';
+    return;
+  }
+  ST.owned.forEach(k=>{
+    const i=idxOf(k), s=S[i];
+    const c=document.createElement("div"); c.className="pet-chip"; c.title="点击查看 "+s.n;
+    let av;
+    if(READY.indexOf(k)>=0){
+      av=document.createElement("img"); av.src="./card_"+k+".png"; av.alt=s.n;
+      av.onerror=()=>{ const ph=document.createElement("span"); ph.className="ph"; ph.textContent=s.e; av.replaceWith(ph); };
+    }else{
+      av=document.createElement("span"); av.className="ph"; av.textContent=s.e;
+    }
+    const nm=document.createElement("span"); nm.className="pn"; nm.textContent=s.n;
+    const rm=document.createElement("span"); rm.className="rm"; rm.textContent="×"; rm.title="放归";
+    c.append(av,nm,rm);
+    c.onclick=(e)=>{ if(e.target===rm) return; show(i); window.scrollTo({top:0,behavior:"smooth"}); };
+    rm.onclick=(e)=>{ e.stopPropagation(); release(k); };
+    box.appendChild(c);
+  });
+}
+document.getElementById("btnClear").onclick=()=>{
+  if(!ST.owned.length){ toast("还没有宠物可清空"); return; }
+  if(!confirm("确定放归全部 "+ST.owned.length+" 只宠物吗？积分会全额退还。")) return;
+  ST.coins+=ST.owned.length*COST; ST.owned=[]; saveState();
+  renderMyPets(); buildGrid(); syncAdoptBtn(); toast("已全部放归");
+};
+document.getElementById("notice").innerHTML =
+  "已生成 <b>"+READY.length+" / 15</b> 只物种模型（平台限制：并发 2、每日提交上限 5）。"+
+  "标「待生成」的卡片次日额度重置后续跑补齐。脚本：<code>run_remaining.py</code> → <code>download_zoo.py</code> → <code>optimize_safe.py</code>。";
+
+/* ===== 会动的宠物：待机呼吸 + 动作 + 自动玩耍 + 音效 ===== */
+const rig = document.getElementById("petRig");
+const mood = document.getElementById("mood");
+const IDLE_MOOD = "✨ 悠闲打盹中";
+const LABEL = {bounce:"蹦一蹦！", shake:"摇摇头～", nod:"点点头～", wave:"嗨，打个招呼！", spin:"转个圈圈！"};
+const TONE  = {bounce:660, shake:520, nod:590, wave:780, spin:700};
+const DUR   = {bounce:950, shake:1050, nod:950, wave:1150, spin:1500};
+const ALL   = ["bounce","shake","nod","wave","spin"];
+const AUTO_ACTS = ["nod","shake","wave","bounce","spin"];
+let busy=false, soundOn=false, autoPlay=true, rotateWanted=true, actx=null;
+let autoTimer=null, actTimer=null, fidgetTimer=null, lastInteract=0;
+// 随机微动作：待机时穿插歪头/抖毛/眯眼/探身，让动效不可预测、像活物
+const fidgetEl=document.getElementById("petFidget");
+const FIDGETS=["f-tilt","f-shiver","f-squint","f-lean"];
+function doFidget(){
+  if(!autoPlay || busy || document.hidden || Date.now()-lastInteract<1200){ scheduleFidget(); return; }
+  const f=FIDGETS[Math.floor(Math.random()*FIDGETS.length)];
+  fidgetEl.className=f;
+  setTimeout(()=>{ if(fidgetEl.className===f) fidgetEl.className=""; }, 950);
+  scheduleFidget();
+}
+function scheduleFidget(){
+  clearTimeout(fidgetTimer);
+  if(!autoPlay) return;
+  fidgetTimer=setTimeout(doFidget, 1900+Math.random()*2600);
+}
+// 用户正在拖拽/缩放时，自动小动作先让一让
+mv.addEventListener("pointerdown",()=>{ lastInteract=Date.now(); });
+
+function beep(freq,dur){
+  if(!soundOn) return;
+  try{
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    if(actx.state==="suspended") actx.resume();
+    const o=actx.createOscillator(), g=actx.createGain();
+    o.type="sine"; o.frequency.setValueAtTime(freq,actx.currentTime);
+    o.frequency.exponentialRampToValueAtTime(freq*1.25,actx.currentTime+dur);
+    g.gain.setValueAtTime(.0001,actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.09,actx.currentTime+.015);
+    g.gain.exponentialRampToValueAtTime(.0001,actx.currentTime+dur);
+    o.connect(g); g.connect(actx.destination);
+    o.start(); o.stop(actx.currentTime+dur);
+  }catch(e){}
+}
+function setMood(t){ mood.textContent=t; }
+function scheduleAuto(){
+  clearTimeout(autoTimer);
+  if(!autoPlay) return;
+  autoTimer=setTimeout(()=>{
+    if(!busy && !document.hidden && Date.now()-lastInteract>1500)
+      play(AUTO_ACTS[Math.floor(Math.random()*AUTO_ACTS.length)]);
+    else scheduleAuto();
+  }, 2800+Math.random()*2200);
+}
+function doneAct(){
+  if(!busy) return;
+  rig.className=""; busy=false;
+  if(rotateWanted) mv.setAttribute("auto-rotate","");
+  setMood(IDLE_MOOD); scheduleAuto(); scheduleFidget();
+}
+function play(name){
+  if(busy) return;
+  busy=true;
+  clearTimeout(autoTimer); clearTimeout(actTimer); clearTimeout(fidgetTimer);
+  fidgetEl.className="";
+  rig.className="a-"+name;
+  mv.removeAttribute("auto-rotate");
+  setMood(LABEL[name]);
+  beep(TONE[name], name==="spin"?.3:.16);
+  if(name==="bounce") setTimeout(()=>beep(880,.12),260);
+  actTimer=setTimeout(doneAct, DUR[name]+90);
+}
+function resetAct(){
+  clearTimeout(actTimer); clearTimeout(autoTimer); clearTimeout(fidgetTimer);
+  fidgetEl.className="";
+  rig.className=""; busy=false;
+  if(rotateWanted) mv.setAttribute("auto-rotate","");
+  setMood(IDLE_MOOD); scheduleAuto(); scheduleFidget();
+}
+rig.addEventListener("animationend", e=>{ if(e.target===rig) doneAct(); });
+document.querySelectorAll("#actbar button[data-act]").forEach(b=>{
+  b.onclick=()=>{ lastInteract=Date.now(); play(b.dataset.act==="random"?ALL[Math.floor(Math.random()*ALL.length)]:b.dataset.act); };
+});
+document.getElementById("btnAuto").onclick=function(){
+  autoPlay=!autoPlay;
+  this.textContent="自动玩耍："+(autoPlay?"开":"关");
+  this.classList.toggle("off",!autoPlay);
+  if(autoPlay){ scheduleAuto(); scheduleFidget(); toast("自动玩耍已开，宠物会自己动啦"); }
+  else { clearTimeout(autoTimer); clearTimeout(fidgetTimer); fidgetEl.className=""; toast("自动玩耍已关"); }
+};
+document.getElementById("btnSound").onclick=function(){
+  soundOn=!soundOn;
+  this.textContent="音效："+(soundOn?"开":"关");
+  this.classList.toggle("off",!soundOn);
+  if(soundOn) beep(760,.12);
+};
+scheduleAuto(); scheduleFidget();
+
+// starfield
+const sf = document.getElementById("stars");
+for(let i=0;i<40;i++){
+  const s=document.createElement("i");
+  s.style.left=Math.random()*100+"%"; s.style.top=Math.random()*100+"%";
+  s.style.animationDelay=(Math.random()*3)+"s";
+  sf.appendChild(s);
+}
+
+function show(i){
+  cur=i; const s=S[i];
+  resetAct();
+  document.getElementById("bGrp").textContent=s.g;
+  document.getElementById("bNum").textContent=String(i+1).padStart(2,"0")+" / 15";
+  document.getElementById("iNum").textContent="NO. "+String(i+1).padStart(2,"0");
+  document.getElementById("iName").textContent=s.n;
+  document.getElementById("iDesc").textContent=s.d;
+  document.getElementById("iFeat").innerHTML=s.f.map(x=>"<span>"+x+"</span>").join("");
+  const ready=READY.indexOf(s.k)>=0;
+  if(ready){
+    loading.style.opacity="1"; loading.textContent="模型加载中…";
+    mv.setAttribute("src","./model_"+s.k+"_opt.glb");
+  }else{
+    mv.removeAttribute("src");
+    loading.style.opacity="1"; loading.textContent="「"+s.n+"」模型待生成 · 次日额度重置后续跑补齐";
+  }
+  syncAdoptBtn();
+  document.querySelectorAll(".card").forEach((c)=>c.classList.toggle("on",c.dataset.k===s.k));
+}
+mv.addEventListener("load",()=>{
+  loading.style.opacity="0";
+  // 模型加载好就主动打个招呼，让人一眼看到它会动（自动玩耍开启时）
+  // 用 autoTimer 管理，resetAct/手动操作能取消，避免抢占用户的动作
+  if(autoPlay && !busy){
+    clearTimeout(autoTimer);
+    autoTimer=setTimeout(()=>{
+      if(autoPlay && !busy && !document.hidden && Date.now()-lastInteract>800) play("wave");
+    }, 600);
+  }
+});
+mv.addEventListener("error",()=>{loading.textContent="该模型加载失败"});
+
+function buildGrid(){
+  const grid=document.getElementById("grid"); grid.innerHTML="";
+  S.forEach((s,i)=>{
+    if(filterG!=="全部" && s.g!==filterG) return;
+    const ready=READY.indexOf(s.k)>=0;
+    const c=document.createElement("div");
+    c.className="card"+(s.k===S[cur].k?" on":"")+(ready?"":" pending");
+    c.dataset.k=s.k;
+    const mine=ST.owned.indexOf(s.k)>=0;
+    if(mine) c.classList.add("owned");
+    const av=ready?'<img src="./card_'+s.k+'.png" alt="" onerror="this.style.display=\'none\';this.parentNode.textContent=\''+s.e+'\'">':s.e;
+    c.innerHTML='<span class="dot"></span><div class="avatar">'+av+'</div>'+
+      '<div class="nm">'+s.n+'</div><div class="gp">'+s.g+'</div>';
+    const btn=document.createElement("button");
+    btn.className="adopt-btn";
+    btn.textContent=mine?"✓ 已领养 · 放归":"🥚 领养 "+COST;
+    btn.onclick=(e)=>{ e.stopPropagation(); mine?release(s.k):adopt(s.k); };
+    c.appendChild(btn);
+    c.onclick=()=>show(i);
+    grid.appendChild(c);
+  });
+  if(!grid.children.length) grid.innerHTML='<div class="empty">该分类暂无模型</div>';
+}
+function buildFilter(){
+  const gs=["全部",...new Set(S.map(x=>x.g))];
+  const f=document.getElementById("filter"); f.innerHTML="";
+  gs.forEach(g=>{
+    const b=document.createElement("button"); b.textContent=g;
+    if(g===filterG) b.classList.add("on");
+    b.onclick=()=>{filterG=g;buildFilter();buildGrid()};
+    f.appendChild(b);
+  });
+}
+document.getElementById("btnRotate").onclick=function(){
+  rotateWanted=!rotateWanted;
+  if(rotateWanted){ if(!busy) mv.setAttribute("auto-rotate",""); this.textContent="⏸ 暂停旋转"; }
+  else{ mv.removeAttribute("auto-rotate"); this.textContent="▶ 开始旋转"; }
+};
+document.getElementById("btnReset").onclick=()=>{mv.cameraOrbit="0deg 78deg 105%"};
+document.getElementById("btnNext").onclick=()=>show((cur+1)%S.length);
+
+buildFilter(); buildGrid(); renderMyPets();
+show(Math.max(0, S.findIndex(x=>READY.indexOf(x.k)>=0)));
+</script>
+</body>
+</html>

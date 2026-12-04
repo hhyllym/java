@@ -5,7 +5,7 @@
     :style="{ width: size + 'px', height: size + 'px' }"
     :title="title || cfg.name + ' · 拖动可以转一转'"
   >
-    <canvas v-show="!failed" ref="cv" class="pet3d-canvas"></canvas>
+    <canvas v-show="!failed" :key="canvasKey" ref="cv" class="pet3d-canvas"></canvas>
     <PetSprite v-if="failed" :kind="kind" :size="size" :state="state"
                :cosmetic="cosmetic" :cosmetic-name="cosmeticName" />
     <span v-if="cosmetic" class="pet3d-cosmetic" :style="{ fontSize: Math.max(14, size * .15) + 'px' }"
@@ -23,6 +23,7 @@
  * WebGL 不可用或初始化失败时自动回退到 2D 立绘版 PetSprite。
  */
 import { pet3dConfig } from '../pet3d/config.js'
+import { glbUrl } from '../pet3d/glbModels.js'
 import PetSprite from './PetSprite.vue'
 
 export default {
@@ -38,7 +39,7 @@ export default {
     cosmeticName: { type: String, default: '' },
     title: { type: String, default: '' }
   },
-  data() { return { failed: false } },
+  data() { return { failed: false, canvasKey: 0, rendererIsGLB: null } },
   computed: {
     cfg() { return pet3dConfig(this.kind) },
     fx() {
@@ -50,31 +51,21 @@ export default {
     }
   },
   watch: {
-    kind(v) { if (this.inst) { try { this.inst.setKind(v) } catch (e) { this.failed = true } } },
+    kind(v) {
+      if (!this.inst) return
+      // 有真实模型的物种 ↔ 程序化物种之间切换时，渲染器不同，需要销毁重建；
+      // 同一类内部切换用 setKind 即可。用 rendererKind 记录当前用的是哪套。
+      const wantGLB = !!glbUrl(v)
+      if (wantGLB !== this.rendererIsGLB) {
+        this.rebuildRenderer(v)
+      } else {
+        try { this.inst.setKind(v) } catch (e) { this.failed = true }
+      }
+    },
     state(v) { if (this.inst) this.inst.setState(v) }
   },
   async mounted() {
-    // three.js 只在真正打开宠物页时才下载，不拖累首屏
-    let createPetScene
-    try {
-      ({ createPetScene } = await import('../pet3d/scene.js'))
-    } catch (e) {
-      this.failed = true
-      return
-    }
-    if (this._gone || !this.$refs.cv) return
-    try {
-      const cv = this.$refs.cv
-      this.inst = createPetScene(cv, this.kind, {
-        state: this.state,
-        interactive: this.interactive,
-        width: this.size,
-        height: this.size
-      })
-    } catch (e) {
-      this.failed = true
-      return
-    }
+    await this.rebuildRenderer(this.kind)
     if (typeof ResizeObserver !== 'undefined') {
       this.ro = new ResizeObserver(entries => {
         const r = entries[0].contentRect
@@ -83,6 +74,7 @@ export default {
       this.ro.observe(this.$el)
     }
   },
+
   beforeUnmount() {
     this._gone = true
     if (this.ro) this.ro.disconnect()
@@ -90,6 +82,43 @@ export default {
     this.inst = null
   },
   methods: {
+    /** 按物种选择渲染器：有真实 GLB 用 glbScene，否则用程序化 scene.js */
+    async rebuildRenderer(kind) {
+      const isGLB = !!glbUrl(kind)
+      // 销毁旧实例；canvas 用 :key 强制重建，避免同一 canvas 拿不到新 WebGL context
+      if (this.inst) {
+        try { this.inst.dispose() } catch (e) { /* ignore */ }
+        this.inst = null
+      }
+      this.rendererIsGLB = isGLB
+      this.canvasKey++
+      await this.$nextTick()
+      if (this._gone || !this.$refs.cv) return
+
+      // 两套渲染器都按需动态 import，不拖累首屏
+      let factory
+      try {
+        factory = isGLB
+          ? (await import('../pet3d/glbScene.js')).createGlbScene
+          : (await import('../pet3d/scene.js')).createPetScene
+      } catch (e) {
+        this.failed = true
+        return
+      }
+      if (this._gone || !this.$refs.cv) return
+      try {
+        const cv = this.$refs.cv
+        this.inst = factory(cv, kind, {
+          state: this.state,
+          interactive: this.interactive,
+          width: this.size,
+          height: this.size
+        })
+        this.failed = false
+      } catch (e) {
+        this.failed = true
+      }
+    },
     poke() { if (this.inst) this.inst.poke() }
   }
 }

@@ -43,6 +43,7 @@ export function apiShopBag(userId) {
  * 使用物品。
  * opts 可选：
  *   petName  —— 孵化宠物蛋时给宠物起的名
+ *   petId    —— 多宠物时作用于哪只（喂食类物品）
  *   newName  —— 改名卡的新名字
  *   toId     —— 积分红包送给谁
  */

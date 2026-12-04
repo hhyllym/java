@@ -24,9 +24,14 @@ async function post(path, body) {
   }
 }
 
-/** 我的宠物（没有则 data 为 null） */
+/** 我的「当前」宠物（没有则 data 为 null）— 兼容老页面 */
 export function apiPetMine(userId) {
   return get('/mine?userId=' + userId)
+}
+
+/** 我的全部宠物（多宠物页面用），data 为数组 */
+export function apiPetList(userId) {
+  return get('/list?userId=' + userId)
 }
 
 /** 领养 */
@@ -34,19 +39,24 @@ export function apiPetAdopt(userId, kind, name) {
   return post('/adopt', { userId, kind, name })
 }
 
-/** 喂食 */
-export function apiPetFeed(userId) {
-  return post('/feed', { userId })
+/** 喂食（petId 可选，指定则喂那只） */
+export function apiPetFeed(userId, petId) {
+  return post('/feed', { userId, petId })
 }
 
-/** 玩耍 */
-export function apiPetPlay(userId) {
-  return post('/play', { userId })
+/** 玩耍（petId 可选） */
+export function apiPetPlay(userId, petId) {
+  return post('/play', { userId, petId })
 }
 
-/** 改名 */
-export function apiPetRename(userId, name) {
-  return post('/rename', { userId, name })
+/** 改名（petId 可选） */
+export function apiPetRename(userId, name, petId) {
+  return post('/rename', { userId, name, petId })
+}
+
+/** 放归某只宠物 */
+export function apiPetRelease(userId, petId) {
+  return post('/release', { userId, petId })
 }
 
 /** 我的衣橱：拥有的装扮，data: [{ id, name, icon, count, equipped }] */

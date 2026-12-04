@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>布偶猫 · 互动 3D 宠物</title>
+<script type="module" src="./model-viewer.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  body {
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    color: #6b5570;
+    background: linear-gradient(170deg, #f3e9fb 0%, #fdf0f4 42%, #fff3e4 100%);
+  }
+  /* ---- pastel scenery ---- */
+  .glow { position: fixed; border-radius: 50%; filter: blur(64px); opacity: .5; pointer-events: none; }
+  .g1 { width: 380px; height: 380px; background: #ffd4e6; top: -120px; left: -90px; }
+  .g2 { width: 340px; height: 340px; background: #d8d2ff; bottom: -130px; right: -80px; }
+  .g3 { width: 260px; height: 260px; background: #ffe4bc; bottom: 20%; left: 4%; opacity: .38; }
+  .cloud { position: fixed; background: rgba(255,255,255,.72); border-radius: 100px; pointer-events: none; }
+  .cloud::before, .cloud::after { content: ""; position: absolute; background: inherit; border-radius: 50%; }
+  .c1 { width: 150px; height: 44px; top: 14%; left: 8%; }
+  .c1::before { width: 68px; height: 68px; top: -30px; left: 24px; }
+  .c1::after  { width: 46px; height: 46px; top: -18px; left: 82px; }
+  .c2 { width: 110px; height: 34px; top: 22%; right: 10%; opacity: .8; }
+  .c2::before { width: 52px; height: 52px; top: -24px; left: 20px; }
+  .c3 { width: 90px; height: 28px; bottom: 32%; left: 12%; opacity: .6; }
+  .c3::before { width: 40px; height: 40px; top: -18px; left: 18px; }
+  .star { position: fixed; color: #ffd98a; font-size: 18px; opacity: .75; pointer-events: none; }
+  .s1 { top: 18%; left: 24%; } .s2 { top: 30%; right: 22%; font-size: 13px; }
+  .s3 { bottom: 34%; right: 16%; font-size: 14px; }
+  /* ---- title ---- */
+  .title {
+    position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+    text-align: center; z-index: 5;
+  }
+  .title .badge {
+    display: inline-block; background: rgba(255,255,255,.78);
+    border: 1px solid rgba(255,255,255,.95); border-radius: 16px;
+    padding: 7px 18px; font-size: 13px; font-weight: 600; letter-spacing: .5px;
+    box-shadow: 0 6px 22px rgba(180,140,180,.16);
+  }
+  .title .sub { margin-top: 6px; font-size: 10px; color: #b2a0b8; letter-spacing: 2px; }
+  /* ---- model ---- */
+  #stage {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    transform-origin: 50% 78%; will-change: transform;
+  }
+  model-viewer {
+    width: 100%; height: 100%; background: transparent; --poster-color: transparent;
+  }
+  #loading {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    font-size: 12px; color: #b19fb8; letter-spacing: 1px;
+  }
+  /* ---- action animations ---- */
+  @keyframes actBounce {
+    0%,100% { transform: translateY(0) scale(1,1); }
+    22% { transform: translateY(-46px) scale(.96,1.05); }
+    48% { transform: translateY(0) scale(1.07,.93); }
+    68% { transform: translateY(-16px) scale(.99,1.01); }
+    85% { transform: translateY(0) scale(1.02,.98); }
+  }
+  @keyframes actShake {
+    0%,100% { transform: rotateY(0); }
+    20% { transform: rotateY(-16deg); } 45% { transform: rotateY(14deg); }
+    70% { transform: rotateY(-9deg); } 88% { transform: rotateY(5deg); }
+  }
+  @keyframes actNod {
+    0%,100% { transform: rotateX(0); }
+    25% { transform: rotateX(13deg); } 55% { transform: rotateX(-8deg); }
+    80% { transform: rotateX(4deg); }
+  }
+  @keyframes actWave {
+    0%,100% { transform: rotateZ(0) translateX(0); }
+    25% { transform: rotateZ(-9deg) translateX(-8px); }
+    50% { transform: rotateZ(8deg) translateX(6px); }
+    75% { transform: rotateZ(-5deg) translateX(-3px); }
+  }
+  @keyframes actSpin { from { transform: rotateY(0); } to { transform: rotateY(360deg); } }
+  .a-bounce { animation: actBounce .95s cubic-bezier(.3,.7,.4,1); }
+  .a-shake  { animation: actShake 1.05s ease-in-out; }
+  .a-nod    { animation: actNod .95s ease-in-out; }
+  .a-wave   { animation: actWave 1.15s ease-in-out; }
+  .a-spin   { animation: actSpin 1.5s ease-in-out; }
+  /* ---- bottom panel (video 1 style) ---- */
+  .panel {
+    position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%);
+    background: rgba(255,255,255,.76); backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,.95); border-radius: 24px;
+    padding: 14px 18px 12px; z-index: 6;
+    box-shadow: 0 12px 36px rgba(180,140,180,.2);
+  }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .btn {
+    display: flex; align-items: center; justify-content: center; gap: 7px;
+    border: none; border-radius: 16px; padding: 9px 15px;
+    font-size: 12px; font-family: inherit; cursor: pointer;
+    background: #f8ecf5; color: #7d6080; transition: .18s; white-space: nowrap;
+  }
+  .btn:hover { background: #f0d9ec; transform: translateY(-2px); }
+  .btn:active { transform: translateY(0) scale(.96); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #f3a9c8; flex: none; }
+  .btn.alt .dot { background: #ffd27f; }
+  .btn.cool .dot { background: #b8aef0; }
+  .foot { display: flex; gap: 10px; justify-content: center; margin-top: 11px; }
+  .pill {
+    border: none; border-radius: 20px; padding: 7px 18px; font-size: 11px;
+    font-family: inherit; cursor: pointer; transition: .18s;
+  }
+  .pill.heart { background: #f486b4; color: #fff; }
+  .pill.sound { background: #ece7f7; color: #7b6a94; }
+  .pill:hover { filter: brightness(1.05); transform: translateY(-1px); }
+  /* ---- side buttons (video 2 style) ---- */
+  .side { position: absolute; right: 20px; top: 50%; transform: translateY(-50%); z-index: 6;
+          display: flex; flex-direction: column; gap: 10px; }
+  .side button {
+    width: 60px; height: 60px; border-radius: 20px; border: 1px solid rgba(255,255,255,.9);
+    background: rgba(255,255,255,.72); backdrop-filter: blur(10px);
+    color: #876b8a; font-size: 11px; font-family: inherit; cursor: pointer;
+    box-shadow: 0 8px 22px rgba(180,140,180,.16); transition: .18s;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  }
+  .side button:hover { transform: translateX(-3px); background: #fff; }
+  .side .ico { width: 16px; height: 16px; border-radius: 50%; background: #f7bcd4; }
+  .side button:nth-child(2) .ico { background: #b9d8f5; }
+  .side button:nth-child(3) .ico { background: #ffd59b; }
+  /* ---- toast ---- */
+  #toast {
+    position: absolute; top: 76px; left: 50%; transform: translateX(-50%) translateY(-8px);
+    background: rgba(255,255,255,.9); border: 1px solid #fff; border-radius: 18px;
+    padding: 8px 18px; font-size: 12px; color: #8a6f8e; opacity: 0;
+    transition: .25s; pointer-events: none; z-index: 8;
+    box-shadow: 0 8px 24px rgba(180,140,180,.18);
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .hint { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%);
+          font-size: 10px; color: #b6a6bb; z-index: 6; }
+  @media (max-width: 620px) {
+    .panel { width: calc(100% - 32px); padding: 12px; }
+    .btn { padding: 9px 6px; font-size: 11px; }
+    .side { right: 10px; } .side button { width: 50px; height: 50px; font-size: 10px; }
+    .title { top: 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+<div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
+<div class="star s1">&#10022;</div><div class="star s2">&#10022;</div><div class="star s3">&#10022;</div>
+
+<div class="title">
+  <div class="badge">布偶猫 · 互动</div>
+  <div class="sub">SAM · INTERACTIVE 3D PET</div>
+</div>
+
+<div id="stage">
+  <model-viewer id="mv" src="cat_model_20261211_205244_optimized.glb"
+    camera-controls auto-rotate auto-rotate-delay="0" rotation-per-second="14deg"
+    shadow-intensity="0.75" shadow-softness="1"
+    camera-orbit="0deg 78deg 105%" min-camera-orbit="auto auto 65%" max-camera-orbit="auto auto 210%"
+    interaction-prompt="none" exposure="1.05">
+  </model-viewer>
+  <div id="loading">正在唤醒毛孩子…</div>
+</div>
+
+<div class="side">
+  <button data-msg="投喂完成，心情 +1"><span class="ico"></span>喂食</button>
+  <button data-msg="洗得蓬蓬软软啦"><span class="ico"></span>洗澡</button>
+  <button data-msg="好朋友来串门了"><span class="ico"></span>好友</button>
+</div>
+
+<div class="panel">
+  <div class="grid">
+    <button class="btn" data-act="bounce"><span class="dot"></span>蹦一蹦</button>
+    <button class="btn cool" data-act="spin"><span class="dot"></span>转一圈</button>
+    <button class="btn alt" data-act="nod"><span class="dot"></span>点点头</button>
+    <button class="btn alt" data-act="shake"><span class="dot"></span>摇摇头</button>
+    <button class="btn" data-act="wave"><span class="dot"></span>打招呼</button>
+    <button class="btn cool" data-act="random"><span class="dot"></span>随机</button>
+  </div>
+  <div class="foot">
+    <button class="pill heart" id="heart">陪伴中</button>
+    <button class="pill sound" id="sound">音效：开</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div class="hint">拖拽旋转 · 滚轮缩放</div>
+
+<script>
+  const mv = document.getElementById('mv');
+  const stage = document.getElementById('stage');
+  const toast = document.getElementById('toast');
+  const loading = document.getElementById('loading');
+  let soundOn = true, busy = false, actx = null;
+
+  mv.addEventListener('load', () => { loading.style.display = 'none'; });
+
+  function beep(freq, dur) {
+    if (!soundOn) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(freq, actx.currentTime);
+      o.frequency.exponentialRampToValueAtTime(freq * 1.25, actx.currentTime + dur);
+      g.gain.setValueAtTime(.0001, actx.currentTime);
+      g.gain.exponentialRampToValueAtTime(.09, actx.currentTime + .015);
+      g.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + dur);
+      o.connect(g); g.connect(actx.destination);
+      o.start(); o.stop(actx.currentTime + dur);
+    } catch (e) { /* audio unavailable */ }
+  }
+
+  function say(text) {
+    toast.textContent = text;
+    toast.classList.add('show');
+    clearTimeout(say._t);
+    say._t = setTimeout(() => toast.classList.remove('show'), 1600);
+  }
+
+  const LABEL = {
+    bounce: '蹦一蹦！', shake: '摇摇头～', nod: '点点头～',
+    wave: '嗨，打个招呼！', spin: '转个圈圈！'
+  };
+  const TONE = { bounce: 660, shake: 520, nod: 590, wave: 780, spin: 700 };
+  const ALL = ['bounce', 'shake', 'nod', 'wave', 'spin'];
+
+  function play(name) {
+    if (busy) return;
+    busy = true;
+    stage.className = 'a-' + name;
+    mv.removeAttribute('auto-rotate');
+    say(LABEL[name]);
+    beep(TONE[name], name === 'spin' ? .3 : .16);
+    if (name === 'bounce') setTimeout(() => beep(880, .12), 260);
+    const done = () => {
+      stage.className = '';
+      mv.setAttribute('auto-rotate', '');
+      busy = false;
+    };
+    stage.addEventListener('animationend', done, { once: true });
+    setTimeout(() => { if (busy) done(); }, 1800); // fallback
+  }
+
+  document.querySelectorAll('.btn[data-act]').forEach(b => {
+    b.addEventListener('click', () => {
+      const a = b.dataset.act;
+      play(a === 'random' ? ALL[Math.floor(Math.random() * ALL.length)] : a);
+    });
+  });
+
+  document.querySelectorAll('.side button').forEach(b => {
+    b.addEventListener('click', () => { say(b.dataset.msg); beep(720, .14); });
+  });
+
+  document.getElementById('heart').addEventListener('click', () => {
+    say('一直在陪着你'); beep(840, .2);
+  });
+
+  document.getElementById('sound').addEventListener('click', e => {
+    soundOn = !soundOn;
+    e.target.textContent = '音效：' + (soundOn ? '开' : '关');
+    if (soundOn) beep(760, .12);
+  });
+</script>
+</body>
+</html>

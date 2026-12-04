@@ -155,6 +155,7 @@ public class ShopController {
     @Transactional(rollbackFor = Exception.class)
     public Result<?> use(@RequestBody Map<String, Object> body) {
         Long userId = toLong(body.get("userId"));
+        Long petId = toLong(body.get("petId"));
         String itemId = body.get("itemId") == null ? "" : String.valueOf(body.get("itemId")).trim();
         String petName = body.get("petName") == null ? "" : String.valueOf(body.get("petName")).trim();
         if (userId == null || itemId.isEmpty()) {
@@ -176,11 +177,10 @@ public class ShopController {
         String kind = String.valueOf(item.get("kind"));
         switch (kind) {
             case "pet": {
-                // 领养宠物
-                Pet exists = petMapper.selectOne(new LambdaQueryWrapper<Pet>()
-                        .eq(Pet::getUserId, userId).last("limit 1"));
-                if (exists != null) {
-                    return Result.fail("你已经有一只宠物了，对它好一点！");
+                // 多宠物：同一用户可孵化多只，仅设上限防止刷库
+                List<Pet> owned = petMapper.selectList(new LambdaQueryWrapper<Pet>().eq(Pet::getUserId, userId));
+                if (owned != null && owned.size() >= 20) {
+                    return Result.fail("小窝最多住 20 只宠物啦，先放归一只吧～");
                 }
                 Pet p = new Pet();
                 p.setUserId(userId);
@@ -198,8 +198,14 @@ public class ShopController {
                 return Result.ok("🎉 宠物蛋孵化了，快去照顾它吧！");
             }
             case "food": {
-                Pet p = petMapper.selectOne(new LambdaQueryWrapper<Pet>()
-                        .eq(Pet::getUserId, userId).last("limit 1"));
+                Pet p;
+                if (petId != null) {
+                    p = petMapper.selectById(petId);
+                    if (p == null || !userId.equals(p.getUserId())) p = null;
+                } else {
+                    p = petMapper.selectOne(new LambdaQueryWrapper<Pet>()
+                            .eq(Pet::getUserId, userId).orderByDesc(Pet::getId).last("limit 1"));
+                }
                 if (p == null) {
                     return Result.fail("你还没有宠物，先去兑换一枚宠物蛋吧");
                 }

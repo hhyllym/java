@@ -985,12 +985,12 @@ const PALETTES = {
   }
 }
 
-/** 14 个真实品种的 3D 毛绒立绘（public/pets/，单张约 30KB WebP） */
+/** 15 个真实品种的 QQ 宠物风 3D 毛绒立绘（public/pets/，单张约 20–35KB WebP） */
 const PET_PHOTOS = {
   cat: 'cat', dog: 'dog', bird: 'bird', rabbit: 'rabbit', fox: 'fox',
   bear: 'bear', hamster: 'hamster', penguin: 'penguin', mouse: 'mouse',
   squirrel: 'squirrel', ragdoll: 'ragdoll', corgi: 'corgi',
-  shiba: 'shiba', budgie: 'budgie'
+  shiba: 'shiba', budgie: 'budgie', goose: 'goose'
 }
 
 export default {
@@ -1008,7 +1008,7 @@ export default {
     return { uid: 'ps' + (++seq), photoFailed: false }
   },
   computed: {
-    /** 图片加载失败时自动回退到内置 SVG 形象；没有 webp 的种类（如蒜头鹅）直接用 SVG */
+    /** 图片加载失败时自动回退到内置 SVG 形象（15 种都有 webp，兜底用） */
     usePhoto() { return !this.photoFailed && !!PET_PHOTOS[this.safeKind] },
     photoSrc() { return '/pets/' + (PET_PHOTOS[this.safeKind] || 'cat') + '.webp' },
     liveStyle() {
@@ -1263,9 +1263,10 @@ export default {
   position: absolute; inset: 0; width: 100%; height: 100%;
   object-fit: cover; border-radius: 50%; display: block; background: #fdf3e9;
 }
-/* 底层：弹性呼吸（squash & stretch），脚底锚定 */
+/* 底层：弹性呼吸（squash & stretch），脚底锚定
+   不要白色圆环描边，只留一层很轻的落地阴影 */
 .ps-base {
-  box-shadow: 0 5px 16px rgba(150,106,190,.22), 0 0 0 2px rgba(255,255,255,.72);
+  box-shadow: 0 5px 16px rgba(150,106,190,.18);
   transform-origin: 50% 92%;
   animation: psBreath 2.8s ease-in-out infinite; animation-delay: var(--ps-delay);
 }

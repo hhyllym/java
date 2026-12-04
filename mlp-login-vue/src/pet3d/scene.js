@@ -129,11 +129,23 @@ function buildEars(headG, c) {
   const dark = c.patch || c.accent
 
   if (e === 'triangle' || e === 'tuft') {
-    const ex = .56 * size, ey = .66, h = .68 * size
+    // 大头品种（截图同款白云狗）：耳朵必须抬到头球轮廓之外，
+    // 否则放大的包子脸会把耳朵整个吞掉，只露两个小尖，看着像没耳朵。
+    const huge = !!c.earHuge
+    const ex = huge ? .68 : .56 * size
+    const ey = huge ? .8 : .66
+    const h = huge ? 1.0 : .68 * size
+    const er = huge ? .42 : .29 * size
+    const seg = huge ? 8 : 4
+    const earColor = huge ? c.fur : (dark || c.fur)
     for (const [g, sign] of [[L, -1], [R, 1]]) {
-      const outer = cone(g, .29 * size, h, dark || c.fur, [sign * ex, ey, .02], [0, 0, -sign * .2], 4)
+      const outer = cone(g, er, h, earColor, [sign * ex, ey, .02], [0, 0, -sign * .2], seg)
       outer.rotation.y = sign * .2
-      cone(g, .17 * size, h * .68, c.earInner, [sign * ex, ey - .02, .16], [0, 0, -sign * .2], 4)
+      cone(g, er * .58, h * .7, c.earInner, [sign * ex, ey - .02, .2], [0, 0, -sign * .2], seg)
+      // 耳根一圈绒毛，让大耳朵边缘毛茸茸，不是硬邦邦的锥子
+      if (huge) for (let i = 0; i < 3; i++)
+        ball(g, er * (.34 - i * .06), c.furLight,
+          [sign * (ex - er * .62 + i * .1), ey - h * .3 + i * .22, .08], [1, 1.1, .65])
       if (e === 'tuft') {
         for (let i = 0; i < 3; i++)
           cone(g, .045, .26, c.furLight, [sign * (ex - .1 + i * .1), ey + h * .48, .02], [0, 0, -sign * .3], 6)
@@ -167,26 +179,41 @@ function buildEars(headG, c) {
 /** 一只眼睛：眼白 + 虹膜 + 瞳孔 + 双高光 + 可闭合的眼睑 + 笑眼月牙 */
 function buildEye(headG, sign, c) {
   const g = new THREE.Group()
-  g.position.set(sign * .33, .1, -.03)
+  // 截图同款豆豆眼：眼距略收、位置略低，纯黑小豆 + 一点高光
+  g.position.set(c.beanEye ? sign * .29 : sign * .33, c.beanEye ? .04 : .1, -.03)
   headG.add(g)
   const eyeball = new THREE.Group()
   g.add(eyeball)
 
-  // 眼白嵌进脸里，只让虹膜和双高光微微浮出表面，避免"两个黑球凸在脸外"
-  // QQ 企鹅是标志性的大眼白，配置 eyeBig 时整体放大
-  const ew = c.eyeBig ? 1.28 : 1
-  ball(eyeball, .205 * ew, 0xfffdfa, [0, 0, .65], [1, 1.14, .6])
-  ball(eyeball, .135, c.eye, [sign * .012, -.012, .745], [1, 1.1, .42],
-    { roughness: .18, clearcoat: 1, clearcoatRoughness: .05, sheen: 0 })
-  ball(eyeball, .072, 0x2f2436, [sign * .012, -.018, .795], [1, 1.1, .38],
-    { roughness: .12, clearcoat: 1, sheen: 0 })
-  ball(eyeball, .048, 0xffffff, [sign * .012 - .048, .065, .83], null, { roughness: .05, sheen: 0 })
-  ball(eyeball, .024, 0xffffff, [sign * .012 + .05, -.07, .83], null, { roughness: .05, sheen: 0 })
-  // 眼睑：平时完全隐藏（否则眯成一条横线穿过眼睛），只在眨眼瞬间出现
-  const lid = ball(g, .215, c.fur, [0, .01, .86], [1.05, .02, .62])
+  if (c.beanEye) {
+    // 纯白包子脸不铺眼白，直接一颗黑豆贴在脸表面。
+    // 脸正面约在 z=.81（头球 .86 × head[2]），所以豆豆中心要给到 .85 才露得出来。
+    ball(eyeball, .125, c.eye, [0, 0, .85], [1, 1.08, .55],
+      { roughness: .14, clearcoat: 1, clearcoatRoughness: .05, sheen: 0 })
+    ball(eyeball, .042, 0xffffff, [-.038, .042, .915], null, { roughness: .05, sheen: 0 })
+    ball(eyeball, .018, 0xffffff, [.044, -.048, .918], null, { roughness: .05, sheen: 0 })
+  } else {
+    // 眼白嵌进脸里，只让虹膜和双高光微微浮出表面，避免"两个黑球凸在脸外"
+    // QQ 风格：大眼白 + 放大的豆豆瞳孔；eyeBig 只放大眼白，qq 连瞳孔一起放大
+    const qq = !!c.qq
+    const ew = (c.eyeBig || qq) ? 1.28 : 1
+    ball(eyeball, .205 * ew, 0xfffdfa, [0, 0, .65], [1, 1.14, .6])
+    ball(eyeball, qq ? .16 : .135, c.eye, [sign * .012, -.012, .745], [1, 1.1, .42],
+      { roughness: .18, clearcoat: 1, clearcoatRoughness: .05, sheen: 0 })
+    ball(eyeball, qq ? .095 : .072, 0x2f2436, [sign * .012, -.018, .795], [1, 1.1, .38],
+      { roughness: .12, clearcoat: 1, sheen: 0 })
+    ball(eyeball, .048, 0xffffff, [sign * .012 - .048, .065, .83], null, { roughness: .05, sheen: 0 })
+    ball(eyeball, .024, 0xffffff, [sign * .012 + .05, -.07, .83], null, { roughness: .05, sheen: 0 })
+  }
+  // 眼睑必须放在黑豆眼「前面」(z 更大) 才盖得住，否则眨眼等于没眨
+  const lid = c.beanEye
+    ? ball(g, .17, c.fur, [0, 0, .95], [1.1, .02, .5])
+    : ball(g, .215, c.fur, [0, .01, .86], [1.05, .02, .62])
   lid.visible = false
   // 笑眼：弯月牙，开心/玩耍时替代眼球
-  const smile = arc(g, .16, .032, 0x5b3f52, [0, .02, .87], Math.PI)
+  const smile = c.beanEye
+    ? arc(g, .15, .034, 0x4a3a46, [0, 0, .94], Math.PI)
+    : arc(g, .16, .032, 0x5b3f52, [0, .02, .87], Math.PI)
   smile.visible = false
   return { lid, smile, eyeball }
 }
@@ -200,17 +227,8 @@ function buildPet(root, kind) {
   root.add(bodyG)
   R.bodyG = bodyG
   ball(bodyG, .82, c.fur, [0, .18, 0], c.body || [.94, .88, .88])
-  // 绒毛柔边壳
-  const shell = new THREE.Mesh(
-    new THREE.SphereGeometry(.82 * (1 + .055 * (c.fluff || 0)), 28, 20),
-    new THREE.MeshBasicMaterial({
-      color: c.furLight, transparent: true, opacity: .1 + .07 * (c.fluff || 0),
-      side: THREE.BackSide, depthWrite: false
-    })
-  )
-  shell.position.y = .18
-  shell.scale.set(...(c.body || [.94, .88, .88]))
-  bodyG.add(shell)
+  // 注意：不要在这里套 BackSide 半透明"绒毛壳"。
+  // 它会从背面渲出一圈比身体大的灰色光环，正是"宠物周围的圆圈"的真身。
   // 肚皮
   ball(bodyG, .6, c.belly, [0, .12, .42], [1.02, .92, .52])
   // 爪子
@@ -240,7 +258,7 @@ function buildPet(root, kind) {
   R.tailG = tailG
   buildTail(tailG, c)
 
-  // 翅膀（鸟类）
+  // 翅膀只留给鸟类；小狗不要翅膀
   R.wingL = new THREE.Group(); R.wingR = new THREE.Group()
   for (const [g, sign] of [[R.wingL, -1], [R.wingR, 1]]) {
     g.position.set(sign * .74, .3, 0)
@@ -260,16 +278,8 @@ function buildPet(root, kind) {
   const head = new THREE.Mesh(hg, makeMat(c.fur))
   head.scale.set(...(c.head || [1, 1, .94]))
   headG.add(head)
-  // 头部绒毛柔边
-  const hshell = new THREE.Mesh(
-    new THREE.SphereGeometry(.86 * (1 + .05 * (c.fluff || 0)), 28, 20),
-    new THREE.MeshBasicMaterial({
-      color: c.furLight, transparent: true, opacity: .12 + .1 * (c.fluff || 0),
-      side: THREE.BackSide, depthWrite: false
-    })
-  )
-  hshell.scale.set(...(c.head || [1, 1, .94]))
-  headG.add(hshell)
+  // 头部同样不套 BackSide 绒毛壳（会在头后形成一圈灰盘）。
+  // 想表现蓬松感，用脸颊/耳根的实体小球叠出来，而不是半透明壳。
 
   // 围巾环（QQ 企鹅）：贴在头球下沿外侧，绕一圈；垂下的那条在身体代码里
   if (c.scarf) {
@@ -316,7 +326,7 @@ function buildPet(root, kind) {
   R.eyes = [eL.eyeball, eR.eyeball]
 
   // 腮红 / 鼓腮
-  const cheekR = c.cheek ? .3 : .18
+  const cheekR = c.cheek ? .3 : (c.qq ? .22 : .18)
   for (const sign of [-1, 1]) {
     const ch = ball(headG, cheekR, c.cheek ? c.furLight : c.blush,
       [sign * .58, -.22, .48], [1, .62, .3],
@@ -329,7 +339,8 @@ function buildPet(root, kind) {
       { transparent: true, opacity: .8, depthWrite: false })
 
   // 吻部 + 鼻子 + 嘴（吻部微微贴出脸面，不做成凸起的"口罩"）
-  ball(headG, .26, c.belly, [0, -.32, .66], [1.08, .62, .42])
+  // 纯白包子脸不铺白色吻部块：它埋在脸里只露一圈白边，反而把脸弄脏
+  if (!c.beanEye) ball(headG, .26, c.belly, [0, -.32, .66], [1.08, .62, .42])
   if (c.beak) {
     const bc = c.beakColor || 0xffc061
     if (c.beakColor) {
@@ -368,21 +379,6 @@ function buildPet(root, kind) {
   return R
 }
 
-function shadowTexture() {
-  const cv = document.createElement('canvas')
-  cv.width = cv.height = 128
-  const x = cv.getContext('2d')
-  const g = x.createRadialGradient(64, 64, 0, 64, 64, 64)
-  g.addColorStop(0, 'rgba(108,76,150,0.40)')
-  g.addColorStop(.5, 'rgba(108,76,150,0.15)')
-  g.addColorStop(1, 'rgba(108,76,150,0)')
-  x.fillStyle = g
-  x.fillRect(0, 0, 128, 128)
-  const t = new THREE.CanvasTexture(cv)
-  t.colorSpace = THREE.SRGBColorSpace
-  return t
-}
-
 export function createPetScene(canvas, kind, opts = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, premultipliedAlpha: false })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
@@ -401,14 +397,6 @@ export function createPetScene(canvas, kind, opts = {}) {
   const key = new THREE.DirectionalLight(0xfff8ec, 1.6); key.position.set(3, 5, 5); scene.add(key)
   const fill = new THREE.DirectionalLight(0xffd8e8, .55); fill.position.set(-4, 2, 3); scene.add(fill)
   const rim = new THREE.DirectionalLight(0xcbb8ff, .65); rim.position.set(0, 3, -5); scene.add(rim)
-
-  const shadowMat = new THREE.MeshBasicMaterial({
-    map: shadowTexture(), transparent: true, depthWrite: false, opacity: .95
-  })
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), shadowMat)
-  shadow.rotation.x = -Math.PI / 2
-  shadow.position.y = -.72
-  scene.add(shadow)
 
   const petRoot = new THREE.Group()
   scene.add(petRoot)
@@ -512,9 +500,18 @@ export function createPetScene(canvas, kind, opts = {}) {
 
     // 眨眼：每 4.2 秒一次，快速闭合再睁开
     const ph = (ts % 4.2) / 4.2
-    const blink = Math.max(0, 1 - Math.abs(ph - .905) / .028)
+    const blink = Math.max(0, 1 - Math.abs(ph - .905) / .04)
     const isSmile = state === 'happy' || state === 'play'
-    for (const e of R.eyes) e.visible = !isSmile
+    // 眼神：眼珠会左右张望、偶尔快速瞟一眼，还会跟着拖动方向偏 —— 别是一双死眼
+    const lookX = Math.sin(ts * .73) * .028
+      + (Math.sin(ts * .27) > .995 ? .045 : 0) + userYaw * .012
+    const lookY = Math.sin(ts * .51) * .014 + userPitch * .01
+    for (const e of R.eyes) {
+      e.visible = !isSmile
+      e.position.x = lookX
+      e.position.y = lookY
+      e.scale.setScalar(1 - blink * .9)   // 眨眼瞬间眼珠收成一条缝
+    }
     for (const lid of R.lids) {
       lid.visible = !isSmile && blink > .01
       lid.scale.y = .02 + blink * 1.16
@@ -556,7 +553,6 @@ export function createPetScene(canvas, kind, opts = {}) {
       petRoot.rotation.z += .12 * Math.sin((pokeUntil - now) / 300 * Math.PI)
     }
 
-    shadow.scale.setScalar(1 - breath * .05)
     renderer.render(scene, camera)
     raf = requestAnimationFrame(frame)
   }
@@ -582,7 +578,6 @@ export function createPetScene(canvas, kind, opts = {}) {
       petRoot.traverse(o => {
         if (o.isMesh) { o.geometry.dispose(); if (o.material.dispose) o.material.dispose() }
       })
-      shadow.geometry.dispose(); shadowMat.map.dispose(); shadowMat.dispose()
       renderer.dispose()
     }
   }

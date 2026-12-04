@@ -103,10 +103,8 @@ export default {
   line-height: 0;
   vertical-align: middle;
   user-select: none;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 38%, #fffaf3 0%, #fdf1e6 58%, #f3e4f3 100%);
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .8), 0 8px 22px rgba(150, 106, 190, .2);
-  overflow: hidden;
+  /* 不要圆形底盘 / 白色描边圈，让宠物直接透明地站在舞台上 */
+  background: transparent;
 }
 .pet3d-canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .pet3d-cosmetic {

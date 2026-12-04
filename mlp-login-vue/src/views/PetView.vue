@@ -23,7 +23,7 @@
           ref="pet3d"
           class="stage-pet"
           :kind="pet.kind"
-          :size="168"
+          :size="300"
           :state="spriteState"
           :cosmetic="pet.cosmetic && pet.cosmetic.icon"
           :cosmetic-name="pet.cosmetic && pet.cosmetic.name"
@@ -157,16 +157,16 @@ import PetSprite from '../components/PetSprite.vue'
 import Pet3D from '../components/Pet3D.vue'
 import sound from '../sound'
 
-/** 领养中心的 14 种真实品种（与后端 ShopDefs 一致） */
+/** 领养中心的 15 种真实品种（与后端 ShopDefs 一致） */
 const PET_KINDS = [
-  { kind: 'cat', name: '狸花猫', desc: '中华田园猫，机灵又黏人' },
-  { kind: 'dog', name: '萨摩耶', desc: '微笑天使，蓬松一团雪' },
+  { kind: 'cat', name: '狸花猫', desc: 'QQ 同款圆耳豆豆眼，机灵又黏人' },
+  { kind: 'dog', name: 'QQ狗狗', desc: '一团白云，黑豆眼永远在笑' },
   { kind: 'bird', name: '玄凤鹦鹉', desc: '腮红圆圆，头顶呆毛' },
   { kind: 'rabbit', name: '垂耳兔', desc: '耳朵软软垂下来' },
   { kind: 'fox', name: '赤狐', desc: '大尾巴，鬼点子多' },
   { kind: 'bear', name: '棕熊', desc: '圆滚滚，爱抱抱' },
   { kind: 'hamster', name: '金丝熊', desc: '腮帮塞满瓜子' },
-  { kind: 'penguin', name: '小企鹅', desc: '走路一摇一摆' },
+  { kind: 'penguin', name: 'Q企鹅', desc: 'QQ 同款，红围巾一戴就能卖萌' },
   { kind: 'mouse', name: '花枝鼠', desc: '大耳细尾，聪明得很' },
   { kind: 'squirrel', name: '红松鼠', desc: '松果永远抱着' },
   { kind: 'ragdoll', name: '布偶猫', desc: '蓝眼睛，软得像云' },
@@ -360,7 +360,7 @@ export default {
 </script>
 
 <style scoped>
-.pet-page { padding: 20px 24px; }
+.pet-page { padding: 20px 12px 26px; }
 .pet-head {
   display: flex; align-items: center; gap: 10px;
   margin-bottom: 16px; text-align: left;
@@ -384,21 +384,32 @@ export default {
 
 /* ============ 宠物卡片 ============ */
 .pet-card {
-  padding: 12px;
+  padding: 14px;
   border-radius: 16px; background: var(--panel);
   border: 1.5px solid var(--border); text-align: left;
 }
 .pet-stage {
-  position: relative; height: 280px; border-radius: 13px; overflow: hidden;
+  position: relative; height: 420px; border-radius: 13px; overflow: hidden;
   display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(180deg, #e9f5ff 0%, #fdf0f8 58%, #f3e7fb 100%);
+  background:
+    radial-gradient(ellipse 62% 44% at 50% 6%, rgba(255,248,226,.95) 0%, rgba(255,248,226,0) 72%),
+    linear-gradient(180deg, #fdefdc 0%, #fde7d9 46%, #f7dfe2 78%, #f2dce6 100%);
   cursor: pointer;
-  border: 1.5px solid rgba(255, 255, 255, .75);
+  border: 1.5px solid rgba(255, 255, 255, .8);
+}
+/* 远山：三层柔和剪影，呼应截图里的中式园林 */
+.pet-stage::before {
+  content: ''; position: absolute; left: -6%; right: -6%; bottom: 0; height: 52%;
+  pointer-events: none; filter: blur(1px);
+  background:
+    radial-gradient(ellipse 34% 82% at 14% 100%, rgba(178,160,166,.30) 0 62%, transparent 64%),
+    radial-gradient(ellipse 42% 96% at 46% 100%, rgba(170,152,162,.26) 0 62%, transparent 64%),
+    radial-gradient(ellipse 36% 78% at 82% 100%, rgba(182,164,170,.28) 0 62%, transparent 64%);
 }
 .stage-grass {
-  position: absolute; left: -12%; right: -12%; bottom: -42px; height: 92px;
+  position: absolute; left: -12%; right: -12%; bottom: -46px; height: 96px;
   border-radius: 50% 50% 0 0 / 60% 60% 0 0;
-  background: linear-gradient(180deg, #d9f2dc, #bfe6cb);
+  background: linear-gradient(180deg, #f1e4d6, #ddcbbb);
 }
 .stage-grass::after {
   content: ''; position: absolute; inset: 0;
@@ -472,6 +483,17 @@ export default {
 .pet-actions button:hover { border-color: var(--primary); color: var(--primary); transform: translateY(-1px); }
 .pet-wearing, .pet-warn { margin: 9px 0 0; font-size: 11px; color: var(--muted); }
 .pet-warn { color: #d97a68; font-weight: 700; }
+
+/* 宽屏：舞台在左、资料在右，横向铺开，宠物更大更像一张立绘 */
+@media (min-width: 820px) {
+  .pet-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(250px, 1fr);
+    gap: 20px; align-items: center;
+  }
+  .pet-stage { height: 460px; }
+  .pet-main { padding: 4px 10px 4px 0; }
+}
 
 /* 领养 / 商店入口按钮 */
 .pet-adopt-actions { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }

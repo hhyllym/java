@@ -16,7 +16,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-SKILL_PY = r"D:\新建文件夹 (15)\WorkBuddy\resources\app.asar.unpacked\resources\plugins\workbuddy-builtin\skills\buddy-multimodal-generation\scripts\buddy-cloud.py"
+SKILL_PY = r"D:\workBuddy\resources\app.asar.unpacked\resources\plugins\workbuddy-builtin\skills\buddy-multimodal-generation\scripts\buddy-cloud.py"
 OUT_DIR = r"D:\workSpace\java\pet-3d-zoo"
 os.makedirs(OUT_DIR, exist_ok=True)
 

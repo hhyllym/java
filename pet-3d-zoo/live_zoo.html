@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>生动宠物图鉴 · 真 3D 呼吸与动作</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%90%BE%3C/text%3E%3C/svg%3E">
+<script type="importmap">
+{"imports":{"three":"./three.module.js"}}
+</script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Microsoft YaHei","PingFang SC",sans-serif;overflow:hidden;
+  background:radial-gradient(900px 600px at 50% 20%,#43275c,#241a3a 70%);color:#f6ecff}
+#stage{position:fixed;inset:0}
+.top{position:fixed;left:18px;top:14px;z-index:6;text-shadow:0 2px 8px rgba(0,0,0,.5)}
+.top h1{margin:0 0 3px;font-size:18px}
+.top p{margin:1px 0;font-size:12px;opacity:.78}
+.nameplate{position:fixed;left:18px;top:72px;z-index:6;text-shadow:0 2px 8px rgba(0,0,0,.5);pointer-events:none}
+.nameplate h2{margin:0;font-size:30px;font-weight:800;
+  background:linear-gradient(90deg,#fff,#f78fd0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.nameplate .d{font-size:12px;opacity:.8;margin-top:2px}
+.nameplate .tags{margin-top:7px;display:flex;gap:6px;flex-wrap:wrap}
+.nameplate .tags i{font-style:normal;font-size:11px;padding:4px 10px;border-radius:999px;
+  background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.15)}
+.bubble{position:fixed;left:50%;top:20%;transform:translateX(-50%) translateY(6px) scale(.9);z-index:7;
+  padding:8px 15px;border-radius:16px;font-size:13px;font-weight:600;white-space:nowrap;
+  background:linear-gradient(135deg,#fff,#ffeaf6);color:#6a2d56;box-shadow:0 8px 24px rgba(0,0,0,.3);
+  opacity:0;pointer-events:none;transition:opacity .3s,transform .3s cubic-bezier(.2,1.4,.4,1)}
+.bubble::after{content:"";position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);
+  border:8px solid transparent;border-top-color:#fff;border-bottom:0}
+.bubble.on{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}
+.panel{position:fixed;right:18px;top:14px;z-index:6;width:200px;border-radius:14px;padding:13px 15px;
+  background:rgba(30,18,38,.72);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.15)}
+.panel .hd{font-size:13px;font-weight:700;margin-bottom:4px}
+.panel label{display:block;font-size:12px;margin:8px 0 3px;opacity:.9}
+.panel input[type=range]{width:100%}
+.panel .val{float:right;opacity:.7;font-size:11px}
+.panel button{width:100%;margin-top:8px;padding:8px;border:0;border-radius:9px;cursor:pointer;
+  background:#e9a7c6;color:#3a1f2e;font-weight:bold;font-size:12px}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;gap:7px;align-items:center;
+  justify-content:center;flex-wrap:wrap;padding:12px 16px 16px;
+  background:linear-gradient(0deg,rgba(20,12,32,.94),rgba(20,12,32,0))}
+.bar button{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#f6ecff;
+  font-size:12px;padding:7px 12px;border-radius:999px;cursor:pointer;transition:.2s;white-space:nowrap}
+.bar button:hover{background:rgba(247,143,208,.3)}
+.bar button.on{background:linear-gradient(90deg,#f78fd0,#b58bff);color:#2a1638;font-weight:700;border-color:transparent}
+.act{position:fixed;left:18px;bottom:70px;z-index:6;display:flex;gap:7px;flex-wrap:wrap;max-width:320px}
+.act button{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#f6ecff;
+  font-size:12px;padding:7px 12px;border-radius:11px;cursor:pointer}
+.act button:hover{background:rgba(247,143,208,.35)}
+.adopt{display:inline-block;margin-top:10px;border:0;border-radius:11px;padding:9px 18px;cursor:pointer;
+  background:linear-gradient(90deg,#f78fd0,#b58bff);color:#2a1638;font-weight:800;font-size:13px}
+.adopt.mine{background:rgba(255,255,255,.14);color:#f6ecff}
+.wallet{position:fixed;left:18px;top:206px;z-index:6;font-size:12px;color:#c3add8}
+.wallet b{color:#ffd479;font-size:14px}
+.mypets{position:fixed;left:18px;top:230px;z-index:6;display:flex;gap:7px;flex-wrap:wrap;max-width:300px}
+.petchip{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);
+  border-radius:999px;padding:4px 10px;font-size:11px;cursor:pointer}
+.petchip:hover{background:rgba(247,143,208,.3)}
+.petchip .rm{color:#c3add8;font-size:13px}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+  color:#fff;font-size:14px;z-index:8;pointer-events:none;background:rgba(36,26,58,.55)}
+.rescue{position:fixed;right:18px;bottom:18px;z-index:9;background:rgba(255,255,255,.12);
+  border:1px solid rgba(255,255,255,.25);color:#fff;text-decoration:none;font-size:12px;
+  padding:9px 13px;border-radius:20px;backdrop-filter:blur(6px)}
+.rescue:hover{background:rgba(247,143,208,.4)}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<a class="rescue" href="./数据救援.html" target="_blank">🛟 数据救援 / 备份</a>
+<div class="top">
+  <h1>🐾 生动宠物图鉴 · 真 3D 呼吸与动作</h1>
+  <p>模型本体在 3D 空间里转身 / 点头 / 蹦跳，胸腔随呼吸起伏 · 拖拽看侧面背面</p>
+</div>
+<div class="nameplate">
+  <h2 id="nm">布偶猫</h2>
+  <div class="d" id="desc"></div>
+  <div class="tags" id="tags"></div>
+  <button class="adopt" id="btnAdopt">🥚 领养 200</button>
+</div>
+<div class="wallet">🪙 积分 <b id="coins">2000</b></div>
+<div class="mypets" id="mypets"></div>
+<div class="bubble" id="bubble"></div>
+<div class="panel">
+  <div class="hd">动作 / 呼吸</div>
+  <label>呼吸幅度 <span class="val" id="vB">0.035</span></label>
+  <input type="range" id="b" min="0" max="0.08" step="0.001" value="0.035">
+  <label>转身速度 <span class="val" id="vSpd">1.0</span></label>
+  <input type="range" id="spd" min="0" max="2.5" step="0.1" value="1.0">
+  <button id="btnAuto">自动玩耍：开</button>
+</div>
+<div class="act">
+  <button data-act="nod">点头</button>
+  <button data-act="shake">摇头</button>
+  <button data-act="turn">转一圈</button>
+  <button data-act="bounce">蹦一蹦</button>
+  <button data-act="tilt">歪头</button>
+</div>
+<div class="bar" id="bar"></div>
+<div id="loading">模型加载中…</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './GLTFLoader.js';
+
+const P=[
+  {k:"01_tabby_cat",n:"狸花猫",d:"中华田园猫，机灵又黏人",t:["虎斑条纹","橄榄绿眼"]},
+  {k:"02_ragdoll_cat",n:"布偶猫",d:"蓝眼睛软乎乎，抱住就不撒手",t:["蓝宝石大眼","深棕耳尖"]},
+  {k:"03_samoyed",n:"萨摩耶",d:"微笑天使，蓬松得像一团雪",t:["雪白蓬松","微笑脸"]},
+  {k:"04_red_fox",n:"赤狐",d:"大尾巴扫来扫去，鬼点子最多",t:["橙红毛","白尾尖"]},
+  {k:"05_corgi",n:"柯基犬",d:"小短腿大耳朵，走路屁股扭扭",t:["橙白双色","超大立耳"]},
+  {k:"06_shiba",n:"柴犬",d:"圆脸微微笑，有点小傲娇",t:["橙黄毛","白脸颊"]},
+  {k:"07_cockatiel",n:"玄凤鹦鹉",d:"圆圆腮红加头顶一撮呆毛",t:["橙色腮红","黄冠羽"]},
+  {k:"08_budgie",n:"虎皮鹦鹉",d:"蓝黄配色，早起叽喳学你说话",t:["亮蓝头胸","波浪条纹"]},
+  {k:"09_penguin",n:"小企鹅",d:"走路一摇一摆，怕热不怕冷",t:["黑背白肚","橙色喙脚"]},
+  {k:"10_gosling",n:"蒜头鹅",d:"QQ 鹅款，灰绒头顶一撮呆毛",t:["灰白绒毛","橙色扁嘴"]},
+  {k:"11_lop_rabbit",n:"垂耳兔",d:"耳朵软软垂下来，胆子小小",t:["长垂耳","粉内耳"]},
+  {k:"12_hamster",n:"金丝熊",d:"腮帮塞得鼓鼓的，捧着一颗瓜子",t:["鼓腮","捧瓜子"]},
+];
+const IDLE=["今天也要开心呀～","咕噜咕噜…","嘿嘿，陪我玩嘛","你在看我吗?","打个哈欠～","毛茸茸的一天"];
+const ACT={nod:["嗯嗯，我知道啦!","对对对!"],shake:["甩甩头，抖抖毛!"],turn:["看我转圈圈!","转晕啦~"],
+  bounce:["蹦蹦跳跳真开心!","起飞啦～"],tilt:["嗯?","歪头杀~"]};
+
+const stage=document.getElementById('stage'),loading=document.getElementById('loading');
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.2;
+stage.appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x241a3a);
+const camera=new THREE.PerspectiveCamera(36,innerWidth/innerHeight,0.01,100);
+scene.add(new THREE.AmbientLight(0xffffff,1.4));
+const key=new THREE.DirectionalLight(0xfff2e8,2.0);key.position.set(2,3,4);scene.add(key);
+const fill=new THREE.DirectionalLight(0xd9c8ff,0.9);fill.position.set(-3,1,2);scene.add(fill);
+const rim=new THREE.DirectionalLight(0xffffff,1.6);rim.position.set(0,2,-3);scene.add(rim);
+
+// pivot：模型挂在它下面，所有 3D 动作改 pivot 的旋转/位移（真实 3D，非 CSS 压扁）
+const pivot=new THREE.Group();scene.add(pivot);
+let model=null,cur=P[1],autoPlay=true;
+const uni={uTime:{value:0},uB:{value:0.035}};
+
+// 拖拽旋转视角
+let yaw=0,pitch=0.05,dist=2.6,dragging=false,px=0,py=0;
+renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;px=e.clientX;py=e.clientY;});
+addEventListener('pointerup',()=>dragging=false);
+addEventListener('pointermove',e=>{if(!dragging)return;yaw+=(e.clientX-px)*0.006;pitch+=(e.clientY-py)*0.006;
+  pitch=Math.max(-0.6,Math.min(0.9,pitch));px=e.clientX;py=e.clientY;});
+renderer.domElement.addEventListener('wheel',e=>{dist=Math.max(1.4,Math.min(5,dist+e.deltaY*0.002));},{passive:true});
+
+// 动作状态机
+let act=null,actT=0,autoTimer=null,bubbleTimer=null;
+function say(t,ms=1900){const b=document.getElementById('bubble');b.textContent=t;b.classList.add('on');
+  clearTimeout(bubbleTimer);bubbleTimer=setTimeout(()=>b.classList.remove('on'),ms);}
+function play(name){
+  act={name,t:0};
+  const lines=ACT[name]||ACT.nod;say(lines[Math.floor(Math.random()*lines.length)]);
+}
+function scheduleAuto(){
+  clearTimeout(autoTimer);if(!autoPlay)return;
+  autoTimer=setTimeout(()=>{
+    const acts=Object.keys(ACT);
+    if(!act && !document.hidden) play(acts[Math.floor(Math.random()*acts.length)]);
+    scheduleAuto();
+  },1400+Math.random()*1600);
+}
+
+/* ===== 领养系统（localStorage 持久化） ===== */
+const COST=200,LS_OWN="petzoo_owned_v1",LS_COIN="petzoo_coins_v1";
+function loadState(){
+  try{const o=JSON.parse(localStorage.getItem(LS_OWN)||"[]"),raw=localStorage.getItem(LS_COIN);
+    return {owned:Array.isArray(o)?o.filter(k=>P.some(x=>x.k===k)):[],
+            coins:raw===null?2000:(Number.isFinite(+raw)&&+raw>=0?+raw:2000)};
+  }catch(e){return {owned:[],coins:2000};}
+}
+let ST=loadState();
+function saveState(){try{localStorage.setItem(LS_OWN,JSON.stringify(ST.owned));localStorage.setItem(LS_COIN,String(ST.coins));}catch(e){}}
+function syncAdopt(){
+  const mine=ST.owned.indexOf(cur.k)>=0,b=document.getElementById('btnAdopt');
+  b.textContent=mine?'✓ 已领养 · 放归':'🥚 领养 '+COST;
+  b.className='adopt'+(mine?' mine':'');
+  document.getElementById('coins').textContent=ST.coins;
+}
+function renderPets(){
+  const box=document.getElementById('mypets');box.innerHTML='';
+  ST.owned.forEach(k=>{const p=P.find(x=>x.k===k);if(!p)return;
+    const c=document.createElement('div');c.className='petchip';c.textContent=p.n;
+    const rm=document.createElement('span');rm.className='rm';rm.textContent='×';rm.title='放归';
+    rm.onclick=(e)=>{e.stopPropagation();ST.owned.splice(ST.owned.indexOf(k),1);ST.coins+=COST;saveState();renderPets();syncAdopt();};
+    c.onclick=()=>{location.hash=k;loadPet(p);};
+    c.appendChild(rm);box.appendChild(c);});
+}
+document.getElementById('btnAdopt').onclick=function(){
+  const k=cur.k,i=ST.owned.indexOf(k);
+  if(i>=0){ST.owned.splice(i,1);ST.coins+=COST;say('再见啦，记得来看我~');}
+  else{if(ST.coins<COST){say('积分不够啦…');return;}ST.owned.push(k);ST.coins-=COST;say('太好啦，我要跟你回家！',2200);}
+  saveState();renderPets();syncAdopt();
+};
+
+function clearModel(){
+  if(model){pivot.remove(model);model.traverse(o=>{if(o.material)o.material.dispose();});model=null;}
+}
+function loadPet(p){
+  cur=p;
+  document.getElementById('nm').textContent=p.n;
+  document.getElementById('desc').textContent=p.d;
+  document.getElementById('tags').innerHTML=p.t.map(x=>'<i>'+x+'</i>').join('');
+  document.querySelectorAll('#bar button').forEach(b=>b.classList.toggle('on',b.dataset.k===p.k));
+  syncAdopt();
+  loading.style.display='flex';loading.textContent='加载 '+p.n+' …';
+  act=null;pivot.rotation.set(0,0,0);pivot.position.set(0,0,0);clearModel();
+  const loader=new GLTFLoader();
+  loader.load('./model_'+p.k+'_soft.glb',(gltf)=>{
+    const box=new THREE.Box3().setFromObject(gltf.scene),size=box.getSize(new THREE.Vector3()),ctr=box.getCenter(new THREE.Vector3());
+    const sc=1.25/Math.max(size.x,size.y,size.z);
+    gltf.scene.scale.setScalar(sc);gltf.scene.position.copy(ctr).multiplyScalar(-sc);
+    let zmin=1e9,zmax=-1e9;
+    gltf.scene.traverse(o=>{if(o.isMesh){o.geometry.computeBoundingBox();
+      zmin=Math.min(zmin,o.geometry.boundingBox.min.z);zmax=Math.max(zmax,o.geometry.boundingBox.max.z);}});
+    uni.uZMin={value:zmin};uni.uZMax={value:zmax};
+    // 呼吸形变：局部 Z 是竖直。胸腔沿法线起伏；用时间戳防缓存冲突
+    const stamp=p.k;
+    gltf.scene.traverse(o=>{if(o.isMesh){
+      o.material.side=THREE.DoubleSide;
+      o.material.onBeforeCompile=(sh)=>{
+        sh.uniforms.uTime=uni.uTime;sh.uniforms.uB=uni.uB;
+        sh.uniforms.uZMin=uni.uZMin;sh.uniforms.uZMax=uni.uZMax;
+        sh.vertexShader='uniform float uTime,uB,uZMin,uZMax;\n'+sh.vertexShader;
+        sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+          float h=clamp((position.z-uZMin)/max(0.0001,uZMax-uZMin),0.0,1.0);
+          float chest=smoothstep(0.10,0.30,h)*(1.0-smoothstep(0.62,0.88,h));
+          transformed+=normalize(normal)*sin(uTime*2.2)*uB*chest;
+        `);
+      };
+      o.material.customProgramCacheKey=()=>'live_'+stamp;
+    }});
+    model=gltf.scene;pivot.add(model);loading.style.display='none';
+    say('嗨，我是'+p.n+'！',1800);
+  },undefined,e=>{loading.textContent='加载失败: '+e.message;console.error(e);});
+}
+
+// 底部选择条
+const bar=document.getElementById('bar');
+P.forEach(p=>{const b=document.createElement('button');b.textContent=p.n;b.dataset.k=p.k;
+  b.onclick=()=>{location.hash=p.k;loadPet(p);};bar.appendChild(b);});
+// 动作按钮
+document.querySelectorAll('.act button').forEach(b=>{b.onclick=()=>play(b.dataset.act);});
+// 参数
+const el=id=>document.getElementById(id);
+el('b').oninput=()=>{uni.uB.value=parseFloat(el('b').value);el('vB').textContent=uni.uB.value.toFixed(3);};
+let speed=1;el('spd').oninput=()=>{speed=parseFloat(el('spd').value);el('vSpd').textContent=speed.toFixed(1);};
+el('btnAuto').onclick=function(){autoPlay=!autoPlay;this.textContent='自动玩耍：'+(autoPlay?'开':'关');
+  if(autoPlay)scheduleAuto();else{clearTimeout(autoTimer);document.getElementById('bubble').classList.remove('on');}};
+
+// 动作更新：全部作用在 pivot 上，是真 3D 旋转
+// 持续生命系统：即使没有主动作，宠物也一直在有机地呼吸/张望/转移重心，不再像静态手办
+function updateAct(dt,t){
+  if(window.__freeze){ return; }
+  const breathe=Math.sin(t*2.0);            // 呼吸
+  const weight=Math.sin(t*0.55);            // 缓慢重心左右转移（低频）
+  const look=Math.sin(t*0.38+1.2);          // 左右张望（更慢）
+  const micro=Math.sin(t*1.4+0.7);          // 细微点头
+
+  if(!act){
+    pivot.position.y=breathe*0.016+weight*0.004;
+    pivot.rotation.z=weight*0.05;           // ≈3° 重心转移
+    pivot.rotation.y=look*0.16;             // ≈9° 张望
+    pivot.rotation.x=micro*0.03;            // ≈1.7° 点头
+    pivot.scale.set(1,1,1);
+    return;
+  }
+  // 有主动作时保留底层呼吸，动作叠加其上
+  act.t+=dt*speed;const T=act.t;
+  pivot.position.y+=breathe*0.006;
+  if(act.name==='nod'){pivot.rotation.x=Math.sin(T*9)*0.22*(1-T/1.0);if(T>1)act=null;}
+  else if(act.name==='shake'){pivot.rotation.z=Math.sin(T*11)*0.28*(1-T/1.1);if(T>1.1)act=null;}
+  else if(act.name==='tilt'){pivot.rotation.z=Math.sin(Math.min(T/0.35,1)*Math.PI/2)*0.3*(T<0.7?1:Math.max(0,(1.1-T)/0.4));if(T>1.1)act=null;}
+  else if(act.name==='turn'){pivot.rotation.y=T*Math.PI*2/1.4;if(T>1.4){act=null;pivot.rotation.y=0;}}
+  else if(act.name==='bounce'){
+    const ph=(T%1.0);pivot.position.y=Math.sin(ph*Math.PI)*0.5-Math.abs(Math.sin(ph*Math.PI*2))*0.04;
+    pivot.scale.set(1+Math.sin(ph*Math.PI)*0.05,1-Math.sin(ph*Math.PI)*0.06,1+Math.sin(ph*Math.PI)*0.05);
+    if(T>1.0){act=null;pivot.scale.set(1,1,1);pivot.position.y=0;}
+  }
+  if(!act){pivot.rotation.set(0,0,0);pivot.scale.set(1,1,1);pivot.position.y=0;}
+}
+
+let last=performance.now();
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt=Math.min((now-last)/1000,0.05);last=now;
+  uni.uTime.value=now*0.001;
+  updateAct(dt,now*0.001);
+  camera.position.set(Math.sin(yaw)*Math.cos(pitch)*dist,Math.sin(pitch)*dist+0.05,Math.cos(yaw)*Math.cos(pitch)*dist);
+  camera.lookAt(0,0,0);renderer.render(scene,camera);
+}
+loop(performance.now());
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+renderPets();syncAdopt();
+const qs=new URLSearchParams(location.search);
+const hk=location.hash.slice(1);loadPet(P.find(p=>p.k===hk)||P[1]);
+if(!qs.has('act')) scheduleAuto();
+else if(qs.has('at')){ const _a=qs.get('act'),_t=parseFloat(qs.get('at'));
+  // 冻结自动玩耍，manually驱动到指定相位
+  autoPlay=false; setTimeout(()=>{ play(_a); act.t=_t; window.__freeze=false; requestAnimationFrame(()=>{ window.__freeze=true; }); },2500);
+}
+
+window.__live={play,load:k=>loadPet(P.find(p=>p.k===k)||P[1]),say};
+</script>
+</body>
+</html>

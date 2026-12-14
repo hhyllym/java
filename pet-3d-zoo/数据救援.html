@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>宠物图鉴 · 数据救援</title>
+<style>
+  :root{--pink:#f78fd0;--pink2:#ffd0e8;--gold:#ffcf6b;--ink:#4a3358;--bg1:#2a1d42;--bg2:#3b2a5a}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:"Microsoft YaHei",system-ui,sans-serif;color:var(--ink);
+    background:radial-gradient(1200px 600px at 20% -10%,#513a78,transparent 60%),linear-gradient(160deg,var(--bg1),var(--bg2));
+    display:flex;align-items:flex-start;justify-content:center;padding:36px 16px}
+  .wrap{width:min(760px,100%)}
+  h1{color:#fff;font-size:26px;margin:0 0 6px}
+  .sub{color:#d9c7ee;font-size:13px;margin-bottom:22px;line-height:1.7}
+  .card{background:rgba(255,255,255,.95);border-radius:18px;padding:22px 24px;margin-bottom:16px;
+    box-shadow:0 12px 40px rgba(0,0,0,.28)}
+  .addr{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .addr code{background:#f3e9fa;color:#6b4a86;padding:6px 12px;border-radius:9px;font-size:13px;word-break:break-all}
+  .badge{font-size:12px;padding:4px 10px;border-radius:20px;font-weight:bold}
+  .b-file{background:#ffe9b8;color:#946200}
+  .b-http{background:#d8f3e2;color:#1d7a43}
+  .stat{display:flex;gap:14px;flex-wrap:wrap;margin:16px 0}
+  .stat div{background:linear-gradient(135deg,#fff0f8,#f6ecff);border:1px solid #f0dcf7;border-radius:14px;
+    padding:14px 20px;min-width:120px}
+  .stat b{display:block;font-size:26px;color:var(--pink)}
+  .stat span{font-size:12px;color:#8a769c}
+  .pets{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .chip{background:var(--pink2);color:#8b4a70;border-radius:20px;padding:5px 12px;font-size:12px}
+  .empty{color:#9a86ad;font-size:14px;padding:10px 0}
+  .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  button{border:none;border-radius:12px;padding:11px 18px;font-size:14px;cursor:pointer;font-weight:bold;
+    transition:transform .12s,filter .12s}
+  button:hover{transform:translateY(-2px);filter:brightness(1.05)}
+  .btn-a{background:linear-gradient(135deg,var(--pink),#ff7dc4);color:#fff}
+  .btn-b{background:linear-gradient(135deg,var(--gold),#ffb84d);color:#6b4a00}
+  .btn-c{background:#eee4f5;color:#6b4a86}
+  .btn-d{background:#ffd9d9;color:#a33}
+  .how{background:#fffaf2;border:1px solid #f3e0bd;border-radius:14px;padding:16px 20px;font-size:13px;line-height:1.9;color:#7a6240}
+  .how b{color:#946200}
+  .scan{margin-top:10px;font-size:12px;color:#8a769c}
+  .scan code{background:#f3e9fa;padding:2px 6px;border-radius:5px}
+  .msg{margin-top:12px;font-size:13px;padding:10px 14px;border-radius:10px;display:none}
+  .msg.ok{display:block;background:#e3f7ea;color:#1d7a43}
+  .msg.err{display:block;background:#ffe3e3;color:#a33}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🐾 宠物图鉴 · 数据救援</h1>
+  <div class="sub">领养记录和积分存在浏览器里，且按<b>地址</b>隔离。这里帮你查看当前地址下的数据，并导出 / 搬运到别的地址。</div>
+
+  <div class="card">
+    <div class="hd" style="font-weight:bold;margin-bottom:10px">当前所在地址</div>
+    <div class="addr">
+      <code id="origin">—</code>
+      <span class="badge" id="kind">—</span>
+    </div>
+    <div class="scan" id="scanLine">扫描中…</div>
+  </div>
+
+  <div class="card">
+    <div style="font-weight:bold;margin-bottom:6px">当前地址下的图鉴数据</div>
+    <div class="stat">
+      <div><b id="nPets">0</b><span>只已领养宠物</span></div>
+      <div><b id="nCoins">0</b><span>🪙 积分</span></div>
+    </div>
+    <div class="pets" id="petList"></div>
+    <div class="empty hidden" id="emptyTip">这个地址下没有找到图鉴数据。别慌——数据可能在别的地址，往下看搬运方法。</div>
+
+    <div class="btns">
+      <button class="btn-a" id="btnExport">⬇ 导出备份文件</button>
+      <button class="btn-b" id="btnImport">⬆ 从备份文件导入</button>
+      <button class="btn-c" id="btnRefresh">🔄 重新扫描</button>
+      <input type="file" id="file" accept=".json,application/json" class="hidden">
+    </div>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="how">
+    <b>怎么把"买的东西"找回来？</b><br>
+    1. 在<b>当初领养宠物时用的那个地址</b>打开本页面（双击文件 / localhost / 127.0.0.1 都各试一次）。<br>
+    2. 哪个地址显示出了你的宠物数量，就在那里点「<b>导出备份文件</b>」，会下载一个 <code>.json</code>。<br>
+    3. 以后固定用 <code>http://127.0.0.1:18899</code> 打开图鉴。在这个地址打开本页面，点「<b>从备份文件导入</b>」选中刚才的 json。<br>
+    4. 回到图鉴刷新，宠物和积分就都回来了。以后都用这同一个地址打开，就不会再"丢"了。<br>
+    <br>
+    <b>小提示：</b>如果你是<b>双击 index.html</b> 打开的，数据存在"本地文件"仓库；预览链接是"网页"仓库，两边不通——这正是"东西没了"的原因。
+  </div>
+</div>
+
+<script>
+(function(){
+  var OWN="petzoo_owned_v1", COIN="petzoo_coins_v1";
+  var $=function(id){return document.getElementById(id);};
+  var origin=location.origin||("file://"+location.pathname);
+  $('origin').textContent=origin;
+  var isFile=location.protocol==='file:';
+  $('kind').textContent=isFile?'本地文件仓库':'网页仓库 ('+location.host+')';
+  $('kind').className='badge '+(isFile?'b-file':'b-http');
+
+  function scanAll(){
+    var found=[];
+    try{
+      for(var i=0;i<localStorage.length;i++){
+        var k=localStorage.key(i);
+        if(/pet|zoo|owned|coin/i.test(k)) found.push(k);
+      }
+    }catch(e){}
+    $('scanLine').innerHTML = found.length
+      ? '发现相关存储键：'+found.map(function(k){return '<code>'+k+'</code>';}).join(' ')
+      : '未发现 petzoo 相关存储键。';
+  }
+
+  function read(){
+    var owned=[],coins=2000;
+    try{
+      var raw=localStorage.getItem(OWN);
+      var o=raw?JSON.parse(raw):[];
+      owned=Array.isArray(o)?o:[];
+      var c=localStorage.getItem(COIN);
+      if(c!==null && isFinite(+c)) coins=+c;
+    }catch(e){}
+    return {owned:owned,coins:coins};
+  }
+
+  var NAMES={"01_tabby_cat":"狸花猫","02_ragdoll_cat":"布偶猫","03_samoyed":"萨摩耶","04_red_fox":"赤狐",
+    "05_corgi":"柯基犬","06_shiba":"柴犬","07_cockatiel":"玄凤鹦鹉","08_budgie":"虎皮鹦鹉",
+    "09_penguin":"小企鹅","10_gosling":"蒜头鹅","11_lop_rabbit":"垂耳兔","12_hamster":"金丝熊",
+    "13_fancy_rat":"花枝鼠","14_red_squirrel":"红松鼠","15_brown_bear":"棕熊"};
+
+  function render(){
+    scanAll();
+    var d=read();
+    $('nPets').textContent=d.owned.length;
+    $('nCoins').textContent=d.coins;
+    var list=$('petList');list.innerHTML='';
+    d.owned.forEach(function(k){
+      var c=document.createElement('span');c.className='chip';
+      c.textContent=NAMES[k]||k;list.appendChild(c);
+    });
+    $('emptyTip').classList.toggle('hidden',d.owned.length>0);
+  }
+
+  function say(t,ok){
+    var m=$('msg');m.textContent=t;m.className='msg '+(ok?'ok':'err');
+    setTimeout(function(){m.className='msg';},4000);
+  }
+
+  $('btnRefresh').onclick=render;
+
+  $('btnExport').onclick=function(){
+    var d=read();
+    var data={app:"petzoo",version:1,exportedAt:new Date().toISOString(),owned:d.owned,coins:d.coins};
+    var blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    a.download='宠物图鉴备份_'+new Date().toISOString().slice(0,10)+'.json';
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+    setTimeout(function(){URL.revokeObjectURL(a.href);},1000);
+    say('已导出 '+d.owned.length+' 只宠物 / '+d.coins+' 积分，请把文件保存好。',true);
+  };
+
+  $('btnImport').onclick=function(){$('file').click();};
+  $('file').onchange=function(e){
+    var f=e.target.files[0];if(!f)return;
+    var r=new FileReader();
+    r.onload=function(){
+      try{
+        var d=JSON.parse(r.result);
+        var owned=Array.isArray(d.owned)?d.owned:(Array.isArray(d)?d:[]);
+        var coins=(d.coins!==undefined && isFinite(+d.coins))?+d.coins:2000;
+        localStorage.setItem(OWN,JSON.stringify(owned));
+        localStorage.setItem(COIN,String(coins));
+        render();
+        say('导入成功！当前地址下已有 '+owned.length+' 只宠物 / '+coins+' 积分。回到图鉴刷新即可看到。',true);
+      }catch(err){say('文件格式不对，请选择本工具导出的 json 备份。',false);}
+    };
+    r.readAsText(f);
+    e.target.value='';
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>

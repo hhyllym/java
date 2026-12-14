@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>毛绒宠物图鉴 · 会呼吸的绒毛</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%90%BE%3C/text%3E%3C/svg%3E">
+<script type="importmap">
+{"imports":{"three":"./three.module.js"}}
+</script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Microsoft YaHei","PingFang SC",sans-serif;overflow:hidden;
+  background:radial-gradient(900px 600px at 50% 20%,#43275c,#241a3a 70%);color:#f6ecff}
+#stage{position:fixed;inset:0}
+.top{position:fixed;left:18px;top:16px;z-index:6;text-shadow:0 2px 8px rgba(0,0,0,.5)}
+.top h1{margin:0 0 4px;font-size:19px}
+.top p{margin:1px 0;font-size:12px;opacity:.8}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;gap:8px;align-items:center;
+  justify-content:center;flex-wrap:wrap;padding:12px 16px 16px;
+  background:linear-gradient(0deg,rgba(20,12,32,.92),rgba(20,12,32,0))}
+.bar button{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#f6ecff;
+  font-size:12px;padding:7px 12px;border-radius:999px;cursor:pointer;transition:.2s;white-space:nowrap}
+.bar button:hover{background:rgba(247,143,208,.3)}
+.bar button.on{background:linear-gradient(90deg,#f78fd0,#b58bff);color:#2a1638;font-weight:700;border-color:transparent}
+.panel{position:fixed;right:18px;top:16px;z-index:6;width:206px;border-radius:14px;padding:14px 16px;
+  background:rgba(30,18,38,.72);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.15)}
+.panel .hd{font-size:13px;font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+.panel .hd span{font-size:11px;opacity:.6;font-weight:400}
+.panel label{display:block;font-size:12px;margin:9px 0 3px;opacity:.9}
+.panel input[type=range]{width:100%}
+.panel .val{float:right;opacity:.7;font-size:11px}
+.panel button{width:100%;margin-top:9px;padding:8px;border:0;border-radius:9px;cursor:pointer;
+  background:#e9a7c6;color:#3a1f2e;font-weight:bold;font-size:12px}
+.panel button.alt{background:rgba(255,255,255,.12);color:#fff;margin-top:6px}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+  color:#fff;font-size:14px;z-index:8;pointer-events:none;background:rgba(36,26,58,.5)}
+.nameplate{position:fixed;left:18px;top:78px;z-index:6;text-shadow:0 2px 8px rgba(0,0,0,.5)}
+.nameplate h2{margin:0;font-size:30px;font-weight:800;
+  background:linear-gradient(90deg,#fff,#f78fd0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.nameplate .d{font-size:12px;opacity:.8;margin-top:2px}
+.nameplate .tags{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}
+.nameplate .tags i{font-style:normal;font-size:11px;padding:4px 10px;border-radius:999px;
+  background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.15)}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div class="top">
+  <h1>🐾 毛绒宠物图鉴 · 会呼吸的绒毛</h1>
+  <p>拖拽旋转 · 滚轮缩放 · 每只宠物长出匹配自己毛色的绒毛</p>
+</div>
+<div class="nameplate">
+  <h2 id="nm">布偶猫</h2>
+  <div class="d" id="desc"></div>
+  <div class="tags" id="tags"></div>
+</div>
+<div class="panel">
+  <div class="hd">绒毛参数 <span id="stat">加载中…</span></div>
+  <label>绒毛长度 <span class="val" id="vLen"></span></label>
+  <input type="range" id="len" min="0" max="0.06" step="0.001">
+  <label>绒毛层数 <span class="val" id="vLayer"></span></label>
+  <input type="range" id="layer" min="0" max="22" step="1">
+  <label>浓密程度 <span class="val" id="vDen"></span></label>
+  <input type="range" id="den" min="0.05" max="0.9" step="0.01">
+  <button id="rebuild">重建毛发</button>
+  <button id="toggle" class="alt">关闭毛发（对比）</button>
+</div>
+<div class="bar" id="bar"></div>
+<div id="loading">模型加载中…</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './GLTFLoader.js';
+
+// 毛色 root/tip 用线性空间 Radiance 近似值（配合 ACES 色调映射）
+// len/den/layers 为短毛/长毛预设；fur:false 表示鸟类不适合绒毛
+const P = [
+  {k:"01_tabby_cat",    n:"狸花猫",   d:"中华田园猫，机灵又黏人",       t:["虎斑条纹","橄榄绿眼"],        root:[0.42,0.34,0.27], tip:[0.62,0.53,0.44], len:0.013, den:.42, layers:20},
+  {k:"02_ragdoll_cat",  n:"布偶猫",   d:"蓝眼睛软乎乎，抱住就不撒手",   t:["蓝宝石大眼","深棕耳尖"],      root:[0.90,0.84,0.80], tip:[1.0,0.98,0.96],  len:0.015, den:.40, layers:22},
+  {k:"03_samoyed",      n:"萨摩耶",   d:"微笑天使，蓬松得像一团雪",     t:["雪白蓬松","微笑脸"],          root:[0.94,0.93,0.92], tip:[1.0,1.0,1.0],    len:0.016, den:.44, layers:22},
+  {k:"04_red_fox",      n:"赤狐",     d:"大尾巴扫来扫去，鬼点子最多",   t:["橙红毛","白尾尖"],            root:[0.72,0.34,0.14], tip:[0.92,0.55,0.28], len:0.013, den:.42, layers:20},
+  {k:"05_corgi",        n:"柯基犬",   d:"小短腿大耳朵，走路屁股扭扭",   t:["橙白双色","超大立耳"],        root:[0.78,0.46,0.22], tip:[0.94,0.64,0.36], len:0.009, den:.44, layers:18},
+  {k:"06_shiba",        n:"柴犬",     d:"圆脸微微笑，有点小傲娇",       t:["橙黄毛","白脸颊"],            root:[0.74,0.44,0.18], tip:[0.92,0.62,0.30], len:0.01, den:.44, layers:18},
+  {k:"07_cockatiel",    n:"玄凤鹦鹉", d:"圆圆腮红加头顶一撮呆毛",       t:["橙色腮红","黄色冠羽"],        root:[0.86,0.76,0.36], tip:[1.0,0.92,0.52],  len:0.006, den:.38, layers:14},
+  {k:"08_budgie",       n:"虎皮鹦鹉", d:"蓝黄配色，早起叽喳学你说话",   t:["亮蓝头胸","波浪条纹"],        root:[0.20,0.52,0.74], tip:[0.36,0.72,0.94], len:0.005, den:.36, layers:13},
+  {k:"09_penguin",      n:"小企鹅",   d:"走路一摇一摆，怕热不怕冷",     t:["黑背白肚","橙色喙脚"],        root:[0.16,0.16,0.19], tip:[0.32,0.32,0.36], len:0.005, den:.34, layers:12},
+  {k:"10_gosling",      n:"蒜头鹅",   d:"QQ 鹅款，灰绒头顶一撮呆毛",    t:["灰白绒毛","橙色扁嘴"],        root:[0.72,0.70,0.66], tip:[0.90,0.89,0.86], len:0.01, den:.42, layers:18},
+  {k:"11_lop_rabbit",   n:"垂耳兔",   d:"耳朵软软垂下来，胆子小小",     t:["长垂耳","粉内耳"],            root:[0.92,0.89,0.87], tip:[1.0,0.99,0.98],  len:0.013, den:.44, layers:21},
+  {k:"12_hamster",      n:"金丝熊",   d:"腮帮塞得鼓鼓的，捧着一颗瓜子", t:["鼓腮","捧瓜子"],              root:[0.82,0.60,0.24], tip:[0.96,0.78,0.40], len:0.008, den:.42, layers:17},
+];
+
+const stage=document.getElementById('stage');
+const loading=document.getElementById('loading');
+const stat=document.getElementById('stat');
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.15;
+stage.appendChild(renderer.domElement);
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x241a3a);
+const camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,0.01,100);
+scene.add(new THREE.AmbientLight(0xffffff,1.3));
+const keyL=new THREE.DirectionalLight(0xfff2e8,2.0); keyL.position.set(2,3,4); scene.add(keyL);
+const fillL=new THREE.DirectionalLight(0xd9c8ff,0.9); fillL.position.set(-3,1,2); scene.add(fillL);
+const rimL=new THREE.DirectionalLight(0xffffff,1.6); rimL.position.set(0,2,-3); scene.add(rimL);
+
+let yaw=Math.PI,pitch=0.05,dist=2.5,dragging=false,px=0,py=0,autoRotate=true;
+renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;px=e.clientX;py=e.clientY;autoRotate=false;});
+addEventListener('pointerup',()=>dragging=false);
+addEventListener('pointermove',e=>{if(!dragging)return;yaw+=(e.clientX-px)*0.006;pitch+=(e.clientY-py)*0.006;
+  pitch=Math.max(-0.6,Math.min(0.9,pitch));px=e.clientX;py=e.clientY;});
+renderer.domElement.addEventListener('wheel',e=>{dist=Math.max(1.3,Math.min(5,dist+e.deltaY*0.002));},{passive:true});
+
+// 平滑 value noise：毛束连续成丝
+function makeNoiseTexture(size=256,cells=14){
+  const c=document.createElement('canvas');c.width=c.height=size;const ctx=c.getContext('2d');
+  const g=new Float32Array((cells+1)*(cells+1));for(let i=0;i<g.length;i++)g[i]=Math.random();
+  const img=ctx.createImageData(size,size);
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const gx=x/size*cells,gy=y/size*cells,x0=Math.floor(gx),y0=Math.floor(gy);
+    const fx=gx-x0,fy=gy-y0,sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);
+    const a=g[y0*(cells+1)+x0]*(1-sx)+g[y0*(cells+1)+x0+1]*sx;
+    const b=g[(y0+1)*(cells+1)+x0]*(1-sx)+g[(y0+1)*(cells+1)+x0+1]*sx;
+    const v=Math.floor((a*(1-sy)+b*sy)*255),idx=(y*size+x)*4;
+    img.data[idx]=img.data[idx+1]=img.data[idx+2]=v;img.data[idx+3]=255;
+  }
+  ctx.putImageData(img,0,0);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
+}
+const noiseTex=makeNoiseTexture();
+const MODEL_SCALE=1.25;
+const loader=new GLTFLoader();
+let baseObj=null,proxyMesh=null,furGroup=null,furMats=[],cur=P[1];
+const params={len:cur.len,layers:cur.layers,den:cur.den,on:true,root:cur.root.slice(),tip:cur.tip.slice()};
+
+function disposeGroup(g){g.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose());});}
+function buildFur(){
+  if(furGroup){furGroup.parent&&furGroup.parent.remove(furGroup);disposeGroup(furGroup);furGroup=null;furMats.length=0;}
+  if(!params.on||params.layers<=0||!proxyMesh){stat.textContent='毛发已关闭';return;}
+  furGroup=new THREE.Group();
+  for(let i=1;i<=params.layers;i++){
+    const t=i/params.layers;
+    const mat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1.0,metalness:0.0,side:THREE.DoubleSide});
+    mat.onBeforeCompile=(sh)=>{
+      sh.uniforms.uT={value:t};
+      sh.uniforms.uLen={value:params.len/MODEL_SCALE};
+      sh.uniforms.uDen={value:params.den};
+      sh.uniforms.uNoise={value:noiseTex};
+      sh.uniforms.uRoot={value:new THREE.Color().setRGB(...params.root)};
+      sh.uniforms.uTip={value:new THREE.Color().setRGB(...params.tip)};
+      sh.uniforms.uTime={value:0};
+      mat.userData.shader=sh;furMats.push(mat);
+      sh.vertexShader='uniform float uT;\nuniform float uLen;\nuniform float uTime;\nvarying vec3 vFurPos;\nvarying vec3 vNrm;\n'+sh.vertexShader;
+      sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n vFurPos=position;\n vNrm=normalize(normalMatrix*normal);\n'+
+        ' vec3 N=normalize(normal);\n float k=uT*uT;\n'+
+        ' vec3 G=vec3(0.0,-1.0,0.0);\n vec3 tg=G-N*dot(G,N);\n'+
+        ' transformed+=N*uLen*uT;\n transformed+=tg*uLen*k*0.5;\n'+
+        ' float sway=sin(uTime*1.3+position.x*7.0+position.z*5.0)*0.02;\n'+
+        ' transformed+=vec3(sway,0.0,sway*0.7)*k*uLen*4.0;');
+      sh.fragmentShader='uniform float uT;\nuniform float uDen;\nuniform sampler2D uNoise;\nuniform vec3 uRoot;\nuniform vec3 uTip;\nvarying vec3 vFurPos;\nvarying vec3 vNrm;\n'+
+        'float fbm(vec2 uv){float v=0.0,a=0.55;for(int j=0;j<3;j++){v+=a*texture2D(uNoise,uv).r;uv*=2.03;a*=0.5;}return v/0.9625;}\n'+sh.fragmentShader;
+      sh.fragmentShader=sh.fragmentShader.replace('#include <alphatest_fragment>',
+        '#include <alphatest_fragment>\n vec2 _uv=vec2(vFurPos.x+vFurPos.z*0.85,vFurPos.y)*110.0;\n'+
+        ' float _n=fbm(_uv);\n if(_n<uT*uDen) discard;');
+      sh.fragmentShader=sh.fragmentShader.replace('#include <dithering_fragment>',
+        ' float _fres=pow(1.0-abs(dot(normalize(vNrm),normalize(vViewPosition))),2.0);\n'+
+        ' vec3 _fur=mix(uRoot,uTip,uT)+vec3(_fres*0.12*uT);\n'+
+        ' gl_FragColor.rgb=mix(gl_FragColor.rgb,_fur,0.72);\n#include <dithering_fragment>');
+    };
+    mat.customProgramCacheKey=()=> 'fur_'+cur.k+'_'+i;
+    furGroup.add(new THREE.Mesh(proxyMesh.geometry,mat));
+  }
+  furGroup.scale.copy(proxyMesh.scale);
+  furGroup.position.copy(proxyMesh.position);
+  scene.add(furGroup);
+  stat.textContent=`${params.layers} 层 · ${params.len.toFixed(3)}`;
+}
+function clearPet(){
+  if(baseObj){scene.remove(baseObj);disposeGroup(baseObj);baseObj=null;}
+  if(furGroup){scene.remove(furGroup);disposeGroup(furGroup);furGroup=null;furMats.length=0;}
+  proxyMesh=null;
+}
+function loadPet(p){
+  cur=p;
+  params.len=p.len;params.layers=p.layers;params.den=p.den;params.root=p.root.slice();params.tip=p.tip.slice();params.on=true;
+  syncPanel();
+  document.getElementById('nm').textContent=p.n;
+  document.getElementById('desc').textContent=p.d;
+  document.getElementById('tags').innerHTML=p.t.map(x=>'<i>'+x+'</i>').join('');
+  document.querySelectorAll('#bar button').forEach(b=>b.classList.toggle('on',b.dataset.k===p.k));
+  loading.style.display='flex';loading.textContent='加载 '+p.n+' …';
+  clearPet();
+  let n=0;const ready=()=>{if(++n===2){loading.style.display='none';buildFur();}};
+  loader.load('../model_'+p.k+'_soft.glb',(gltf)=>{
+    const box=new THREE.Box3().setFromObject(gltf.scene),size=box.getSize(new THREE.Vector3()),ctr=box.getCenter(new THREE.Vector3());
+    const s=MODEL_SCALE/Math.max(size.x,size.y,size.z);
+    gltf.scene.scale.setScalar(s);gltf.scene.position.copy(ctr).multiplyScalar(-s);
+    gltf.scene.traverse(o=>{if(o.isMesh)o.material.side=THREE.DoubleSide;});
+    baseObj=gltf.scene;scene.add(baseObj);ready();
+  },undefined,e=>{loading.textContent='高模加载失败';console.error(e);});
+  loader.load('./furproxy_'+p.k+'.glb',(gltf)=>{
+    const box=new THREE.Box3().setFromObject(gltf.scene),size=box.getSize(new THREE.Vector3()),ctr=box.getCenter(new THREE.Vector3());
+    const s=MODEL_SCALE/Math.max(size.x,size.y,size.z);
+    gltf.scene.scale.setScalar(s);gltf.scene.position.copy(ctr).multiplyScalar(-s);
+    gltf.scene.traverse(o=>{if(o.isMesh)proxyMesh=o;});
+    ready();
+  },undefined,e=>{loading.textContent='代理加载失败';console.error(e);});
+}
+
+// 底部选择条
+const bar=document.getElementById('bar');
+P.forEach(p=>{const b=document.createElement('button');b.textContent=p.n;b.dataset.k=p.k;
+  b.onclick=()=>{location.hash=p.k;loadPet(p);};bar.appendChild(b);});
+// 参数面板同步
+const el=(id)=>document.getElementById(id);
+function syncPanel(){
+  el('len').value=params.len;el('vLen').textContent=params.len.toFixed(3);
+  el('layer').value=params.layers;el('vLayer').textContent=String(params.layers);
+  el('den').value=params.den;el('vDen').textContent=params.den.toFixed(2);
+}
+const bind=(id,vid,key,fmt)=>{el(id).oninput=()=>{params[key]=parseFloat(el(id).value);el(vid).textContent=fmt(params[key]);buildFur();};};
+bind('len','vLen','len',x=>x.toFixed(3));
+bind('layer','vLayer','layers',x=>String(x));
+bind('den','vDen','den',x=>x.toFixed(2));
+el('rebuild').onclick=buildFur;
+el('toggle').onclick=function(){params.on=!params.on;this.textContent=params.on?'关闭毛发（对比）':'开启毛发';buildFur();};
+
+window.__fur={setYaw:v=>yaw=v,getYaw:()=>yaw,stop:()=>autoRotate=false,getState:()=>({yaw,pitch,dist})};
+function loop(t){
+  requestAnimationFrame(loop);
+  if(autoRotate)yaw+=0.0035;
+  for(const m of furMats){const sh=m.userData.shader;if(sh)sh.uniforms.uTime.value=t*0.001;}
+  camera.position.set(Math.sin(yaw)*Math.cos(pitch)*dist,Math.sin(pitch)*dist+0.05,Math.cos(yaw)*Math.cos(pitch)*dist);
+  camera.lookAt(0,0,0);
+  renderer.render(scene,camera);
+}
+const _yawParam=new URLSearchParams(location.search).get('yaw');
+if(_yawParam!==null){ yaw=parseFloat(_yawParam); autoRotate=false; }
+loop(0);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+const hk=location.hash.slice(1);
+const init=P.find(p=>p.k===hk)||P[1];
+loadPet(init);
+</script>
+</body>
+</html>

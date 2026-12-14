@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>生动化原型 · 顶点形变呼吸</title>
+<link rel="icon" href="data:,">
+<script type="importmap">
+{"imports":{"three":"./three.module.js"}}
+</script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Microsoft YaHei",sans-serif;overflow:hidden;background:#241a3a;color:#fff}
+#stage{position:fixed;inset:0}
+.hud{position:fixed;left:18px;top:16px;z-index:5;text-shadow:0 2px 8px rgba(0,0,0,.5)}
+.hud h1{margin:0 0 4px;font-size:18px}
+.hud p{margin:2px 0;font-size:12px;opacity:.8}
+.panel{position:fixed;right:18px;top:16px;z-index:5;width:210px;background:rgba(30,18,38,.72);
+  backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:14px 16px}
+.panel label{display:block;font-size:12px;margin:9px 0 3px;opacity:.9}
+.panel input[type=range]{width:100%}
+.panel .val{float:right;opacity:.7;font-size:11px}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:9}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div class="hud">
+  <h1>🐾 顶点形变 · 会呼吸的原型</h1>
+  <p>拖拽旋转 · 滚轮缩放 · 看胸腔起伏与重心摇摆</p>
+  <p id="stat">加载中…</p>
+</div>
+<div class="panel">
+  <label>呼吸幅度 <span class="val" id="vB">0.020</span></label>
+  <input type="range" id="b" min="0" max="0.06" step="0.001" value="0.02">
+  <label>摇摆幅度 <span class="val" id="vS">0.030</span></label>
+  <input type="range" id="s" min="0" max="0.09" step="0.001" value="0.03">
+  <label>摆尾幅度 <span class="val" id="vT">0.050</span></label>
+  <input type="range" id="t" min="0" max="0.12" step="0.001" value="0.05">
+</div>
+<div id="loading">模型加载中…</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './GLTFLoader.js';
+const stage=document.getElementById('stage'),loading=document.getElementById('loading'),stat=document.getElementById('stat');
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.2;
+stage.appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x241a3a);
+const camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,0.01,100);
+scene.add(new THREE.AmbientLight(0xffffff,1.4));
+const key=new THREE.DirectionalLight(0xfff2e8,2.0);key.position.set(2,3,4);scene.add(key);
+const fill=new THREE.DirectionalLight(0xd9c8ff,0.9);fill.position.set(-3,1,2);scene.add(fill);
+const rim=new THREE.DirectionalLight(0xffffff,1.6);rim.position.set(0,2,-3);scene.add(rim);
+
+let yaw=0,pitch=0.05,dist=2.6,dragging=false,px=0,py=0,autoRotate=false;
+renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;px=e.clientX;py=e.clientY;});
+addEventListener('pointerup',()=>dragging=false);
+addEventListener('pointermove',e=>{if(!dragging)return;yaw+=(e.clientX-px)*0.006;pitch+=(e.clientY-py)*0.006;
+  pitch=Math.max(-0.6,Math.min(0.9,pitch));px=e.clientX;py=e.clientY;});
+renderer.domElement.addEventListener('wheel',e=>{dist=Math.max(1.3,Math.min(5,dist+e.deltaY*0.002));},{passive:true});
+
+const P={b:0.02,s:0.03,t:0.05};
+const uni={uTime:{value:0},uB:{value:P.b},uS:{value:P.s},uT:{value:P.t}};
+let model=null;
+const loader=new GLTFLoader();
+loader.load('./model_02_ragdoll_cat_soft.glb',(gltf)=>{
+  const box=new THREE.Box3().setFromObject(gltf.scene),size=box.getSize(new THREE.Vector3()),ctr=box.getCenter(new THREE.Vector3());
+  const sc=1.25/Math.max(size.x,size.y,size.z);
+  gltf.scene.scale.setScalar(sc);gltf.scene.position.copy(ctr).multiplyScalar(-sc);
+  // 局部坐标：Z 是竖直(-0.811..0)。zMin/zMax 用几何体自身范围
+  let zmin=1e9,zmax=-1e9;
+  gltf.scene.traverse(o=>{if(o.isMesh){o.geometry.computeBoundingBox();
+    zmin=Math.min(zmin,o.geometry.boundingBox.min.z);zmax=Math.max(zmax,o.geometry.boundingBox.max.z);}});
+  uni.uZMin={value:zmin};uni.uZMax={value:zmax};
+  gltf.scene.traverse(o=>{if(o.isMesh){
+    o.material.side=THREE.DoubleSide;
+    o.material.onBeforeCompile=(sh)=>{
+      sh.uniforms.uTime=uni.uTime;sh.uniforms.uB=uni.uB;sh.uniforms.uS=uni.uS;
+      sh.uniforms.uT=uni.uT;sh.uniforms.uZMin=uni.uZMin;sh.uniforms.uZMax=uni.uZMax;
+      // 注入 uniform 声明
+      sh.vertexShader='uniform float uTime,uB,uS,uT,uZMin,uZMax;\nvarying float vH;\n'+sh.vertexShader;
+      // 顶点形变：局部 Z 为高度。h=0 底, h=1 顶
+      sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+        float h = clamp((position.z - uZMin)/max(0.0001,uZMax-uZMin),0.0,1.0);
+        vH = h;
+        vec3 N = normalize(normal);
+        // 呼吸：胸腔(h≈0.25~0.7)沿法线鼓起，头(h>0.85)与脚(h<0.1)不动
+        float chest = smoothstep(0.10,0.30,h)*(1.0-smoothstep(0.65,0.88,h));
+        float breath = sin(uTime*2.2)*uB*chest;
+        transformed += N*breath;
+        // 重心摇摆：越靠上摆幅越大，整体重心左右转移
+        float sway = sin(uTime*1.15)*uS*h*h;
+        transformed.x += sway;
+        transformed.z += sin(uTime*2.2)*uB*0.25*chest;
+        // 摆尾：身体后半(局部 y 负方向为后)且中等高度的部位左右摆
+        float tailMask = smoothstep(0.0,0.35,-position.y)*(1.0-smoothstep(0.5,0.9,h));
+        transformed.x += sin(uTime*3.0)*uT*tailMask;
+      `);
+      sh.fragmentShader='varying float vH;\n'+sh.fragmentShader;
+    };
+    o.material.customProgramCacheKey=()=>'live_v1';
+  }});
+  model=gltf.scene;scene.add(model);loading.style.display='none';
+  stat.textContent='已加载 · 胸腔呼吸 + 重心摇摆 + 摆尾';
+},undefined,e=>{loading.textContent='加载失败: '+e.message;console.error(e);});
+
+const bind=(id,vid,k)=>{const el=document.getElementById(id),v=document.getElementById(vid);
+  el.oninput=()=>{P[k]=parseFloat(el.value);uni['u'+k.toUpperCase()].value=P[k];v.textContent=P[k].toFixed(3);};};
+bind('b','vB','b');bind('s','vS','s');bind('t','vT','t');
+
+const _tp=new URLSearchParams(location.search).get('t');
+if(_tp!==null){ window.__frozen=true; window.__phase=parseFloat(_tp); }
+window.__live={setTime:v=>uni.uTime.value=v, getTime:()=>uni.uTime.value};
+function loop(time){
+  requestAnimationFrame(loop);
+  if(!window.__frozen) uni.uTime.value=time*0.001; else if(window.__phase!==undefined) uni.uTime.value=window.__phase;
+  if(autoRotate)yaw+=0.003;
+  camera.position.set(Math.sin(yaw)*Math.cos(pitch)*dist,Math.sin(pitch)*dist+0.05,Math.cos(yaw)*Math.cos(pitch)*dist);
+  camera.lookAt(0,0,0);renderer.render(scene,camera);
+}
+loop(0);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+</script>
+</body>
+</html>

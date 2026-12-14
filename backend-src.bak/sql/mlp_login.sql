@@ -1,17 +1,17 @@
 /*
  Navicat Premium Dump SQL
 
- Source Server         : hy
+ Source Server         : yy
  Source Server Type    : MySQL
- Source Server Version : 80408 (8.4.8)
+ Source Server Version : 80039 (8.0.39)
  Source Host           : localhost:3306
  Source Schema         : mlp_login
 
  Target Server Type    : MySQL
- Target Server Version : 80408 (8.4.8)
+ Target Server Version : 80039 (8.0.39)
  File Encoding         : 65001
 
- Date: 12/12/2026 18:57:48
+ Date: 14/12/2026 11:51:16
 */
 
 SET NAMES utf8mb4;
@@ -297,7 +297,7 @@ CREATE TABLE `t_point_log`  (
   `create_time` datetime NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`) USING BTREE,
   INDEX `idx_user`(`user_id` ASC) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 147 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci ROW_FORMAT = DYNAMIC;
+) ENGINE = InnoDB AUTO_INCREMENT = 148 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of t_point_log
@@ -401,6 +401,7 @@ INSERT INTO `t_point_log` VALUES (135, 5, 20, 'pet', '宠物升到 2 级', '2026
 INSERT INTO `t_point_log` VALUES (136, 5, 2, 'pet', '喂食宠物', '2026-12-12 18:50:33');
 INSERT INTO `t_point_log` VALUES (137, 5, 2, 'pet', '陪宠物玩耍', '2026-12-12 18:50:35');
 INSERT INTO `t_point_log` VALUES (146, 5, 2, 'pet', '陪宠物玩耍', '2026-12-12 18:55:54');
+INSERT INTO `t_point_log` VALUES (147, 5, 5, 'task', '任务奖励：每日登录', '2026-12-14 11:50:21');
 
 -- ----------------------------
 -- Table structure for t_pony
@@ -690,7 +691,7 @@ CREATE TABLE `t_task_progress`  (
   `claimed` tinyint NULL DEFAULT 0,
   PRIMARY KEY (`id`) USING BTREE,
   UNIQUE INDEX `uk_user_day_task`(`user_id` ASC, `day` ASC, `task_id` ASC) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 51 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci ROW_FORMAT = DYNAMIC;
+) ENGINE = InnoDB AUTO_INCREMENT = 52 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of t_task_progress
@@ -732,6 +733,7 @@ INSERT INTO `t_task_progress` VALUES (47, 5, '2026-12-11', 'daily_gift', 1, 0);
 INSERT INTO `t_task_progress` VALUES (48, 5, '2026-12-12', 'daily_login', 1, 0);
 INSERT INTO `t_task_progress` VALUES (49, 5, '2026-12-12', 'daily_shop', 1, 0);
 INSERT INTO `t_task_progress` VALUES (50, 5, '2026-12-12', 'daily_pet', 2, 0);
+INSERT INTO `t_task_progress` VALUES (51, 5, '2026-12-14', 'daily_login', 1, 1);
 
 -- ----------------------------
 -- Table structure for t_user
@@ -756,7 +758,7 @@ INSERT INTO `t_user` VALUES (1, '巴啦啦', '', 176, 'Bll123456', '2026-10-28 0
 INSERT INTO `t_user` VALUES (2, 'admin', '', 2147483647, 'Admin@1234yy', '2026-10-28 09:39:48', 2);
 INSERT INTO `t_user` VALUES (3, '哇哇哇', '', 0, 'Www123456', '2026-10-30 16:07:54', 1);
 INSERT INTO `t_user` VALUES (4, '啦啦啦', '', 0, 'Lll123456', '2026-10-30 16:26:34', 1);
-INSERT INTO `t_user` VALUES (5, '钱钱钱', '', 6138, 'Qqq123456', '2026-11-02 10:43:26', 1);
+INSERT INTO `t_user` VALUES (5, '钱钱钱', '', 6143, 'Qqq123456', '2026-11-02 10:43:26', 1);
 INSERT INTO `t_user` VALUES (6, 'qqq', '', 1272615813, 'qqq123456', '2026-11-20 16:52:29', 1);
 INSERT INTO `t_user` VALUES (7, 'aaa', '', 11261, 'abc123', '2026-11-27 16:48:36', 1);
 
